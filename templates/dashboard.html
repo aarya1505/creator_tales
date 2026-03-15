@@ -9,52 +9,36 @@
             <h1>Welcome back, {{ current_user.name }}!</h1>
             <p>Ready to create some amazing LinkedIn content?</p>
         </div>
-        <div class="quick-stats">
-            <div class="stat-card">
-                <i class="fas fa-folder"></i>
-                <div class="stat-info">
-                    <span class="stat-number">{{ total_drafts }}</span>
-                    <span class="stat-label">Saved Drafts</span>
-                </div>
+        <div class="upcoming-posts-widget">
+            <div class="widget-header">
+                <i class="fas fa-calendar-check"></i>
+                <span>Upcoming Posts</span>
             </div>
+            {% if upcoming_posts %}
+                {% for post in upcoming_posts %}
+                <div class="upcoming-post-item">
+                    <div class="upcoming-post-date">
+                        <span class="up-day">{{ post.post_date.strftime('%d') }}</span>
+                        <span class="up-month">{{ post.post_date.strftime('%b') }}</span>
+                    </div>
+                    <div class="upcoming-post-info">
+                        <span class="up-topic">{{ post.topic[:38] }}{% if post.topic|length > 38 %}...{% endif %}</span>
+                        <span class="up-time">
+                            <i class="fas fa-clock"></i>
+                            {{ post.post_time | replace(" IST", "") | replace("IST", "") }}
+                        </span>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="no-upcoming">
+                    <i class="fas fa-calendar-plus"></i>
+                    <p>No upcoming posts</p>
+                    <a href="{{ url_for('smart_calendar') }}">Create a Calendar</a>
+                </div>
+            {% endif %}
         </div>
     </div>
-
-    <section class="quick-actions">
-        <h2>Quick Actions</h2>
-        <div class="actions-grid">
-            <a href="{{ url_for('post_generator') }}" class="action-card">
-                <div class="action-icon"><i class="fas fa-pen"></i></div>
-                <h3>Generate Post</h3>
-                <p>Create a viral LinkedIn post</p>
-            </a>
-            <a href="{{ url_for('carousel_generator') }}" class="action-card">
-                <div class="action-icon"><i class="fas fa-images"></i></div>
-                <h3>Create Carousel</h3>
-                <p>Design a 5-slide carousel</p>
-            </a>
-            <a href="{{ url_for('profile_optimizer') }}" class="action-card">
-                <div class="action-icon"><i class="fas fa-user-edit"></i></div>
-                <h3>Optimize Profile</h3>
-                <p>Improve your LinkedIn profile</p>
-            </a>
-            <a href="{{ url_for('message_generator') }}" class="action-card">
-                <div class="action-icon"><i class="fas fa-envelope"></i></div>
-                <h3>Write Message</h3>
-                <p>Craft networking messages</p>
-            </a>
-            <a href="{{ url_for('calendar_generator') }}" class="action-card">
-                <div class="action-icon"><i class="fas fa-calendar-alt"></i></div>
-                <h3>Plan Content</h3>
-                <p>Generate content calendar</p>
-            </a>
-            <a href="{{ url_for('analytics') }}" class="action-card">
-                <div class="action-icon"><i class="fas fa-chart-line"></i></div>
-                <h3>Analyze Data</h3>
-                <p>Upload LinkedIn analytics</p>
-            </a>
-        </div>
-    </section>
 
     <div class="dashboard-grid">
         <section class="recent-drafts">
@@ -86,31 +70,68 @@
 
         <section class="saved-calendars">
             <div class="section-header">
-                <h2><i class="fas fa-calendar"></i> Content Calendars</h2>
-                <a href="{{ url_for('calendar_generator') }}" class="view-all">Create New</a>
+                <h2><i class="fas fa-calendar-check"></i> Smart Calendars</h2>
+                <a href="{{ url_for('smart_calendar') }}" class="view-all">Create New</a>
             </div>
             {% if saved_calendars %}
             <div class="calendars-list">
                 {% for calendar in saved_calendars %}
-                <div class="calendar-item">
+                <a href="{{ url_for('view_smart_calendar', calendar_id=calendar.id) }}" class="calendar-item" style="text-decoration: none; color: inherit; display: block;">
                     <h4>{{ calendar.title }}</h4>
                     <div class="calendar-meta">
-                        <span><i class="fas fa-tag"></i> {{ calendar.niche }}</span>
+                        <span><i class="fas fa-bullseye"></i> {{ calendar.goal }}</span>
+                        <span><i class="fas fa-industry"></i> {{ calendar.industry }}</span>
+                    </div>
+                    <div class="calendar-meta">
+                        <span><i class="fas fa-calendar-week"></i> {{ calendar.posts_per_week }} posts/week</span>
                         <span><i class="fas fa-clock"></i> {{ calendar.duration }}</span>
                     </div>
-                    <span class="calendar-date">{{ calendar.created_at.strftime('%b %d, %Y') }}</span>
-                </div>
+                    <span class="calendar-date">
+                        <i class="fas fa-calendar-alt"></i> Created {{ calendar.created_at.strftime('%b %d, %Y') }}
+                    </span>
+                </a>
                 {% endfor %}
             </div>
             {% else %}
             <div class="empty-state">
                 <i class="fas fa-calendar-plus"></i>
-                <p>No content calendars yet.</p>
-                <a href="{{ url_for('calendar_generator') }}" class="btn btn-outline">Create Calendar</a>
+                <p>No smart calendars yet.</p>
+                <a href="{{ url_for('smart_calendar') }}" class="btn btn-outline">Create Calendar</a>
             </div>
             {% endif %}
         </section>
     </div>
+
+    <section class="quick-actions">
+        <h2>Quick Actions</h2>
+        <div class="actions-grid">
+            <a href="{{ url_for('post_generator') }}" class="action-card">
+                <div class="action-icon"><i class="fas fa-pen"></i></div>
+                <h3>Generate Post</h3>
+                <p>Create a viral LinkedIn post</p>
+            </a>
+            <a href="{{ url_for('carousel_generator') }}" class="action-card">
+                <div class="action-icon"><i class="fas fa-images"></i></div>
+                <h3>Create Carousel</h3>
+                <p>Design a 5-slide carousel</p>
+            </a>
+            <a href="{{ url_for('profile_optimizer') }}" class="action-card">
+                <div class="action-icon"><i class="fas fa-user-edit"></i></div>
+                <h3>Optimize Profile</h3>
+                <p>Improve your LinkedIn profile</p>
+            </a>
+            <a href="{{ url_for('message_generator') }}" class="action-card">
+                <div class="action-icon"><i class="fas fa-envelope"></i></div>
+                <h3>Write Message</h3>
+                <p>Craft networking messages</p>
+            </a>
+            <a href="{{ url_for('smart_calendar') }}" class="action-card">
+                <div class="action-icon"><i class="fas fa-calendar-check"></i></div>
+                <h3>Smart Calendar</h3>
+                <p>AI-powered posting schedule</p>
+            </a>
+        </div>
+    </section>
 
     <section class="tips-section">
         <h2><i class="fas fa-lightbulb"></i> Pro Tips</h2>

@@ -5,39 +5,66 @@
 {% block content %}
 <div class="tool-container">
     <div class="tool-header">
-        <h1><i class="fas fa-user-edit"></i> Profile Optimization Assistant</h1>
-        <p>Transform your LinkedIn profile with AI-powered suggestions</p>
+        <h1><i class="fas fa-user-edit"></i> LinkedIn Profile Optimizer</h1>
+        <p>Transform your profile with AI-powered optimization + get a profile strength score</p>
     </div>
 
     <div class="tool-layout wide">
         <div class="tool-form-section">
             <form method="POST" class="tool-form">
+                <!-- Target Role/Industry -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="target_role">Target Role/Title</label>
+                        <input type="text" id="target_role" name="target_role" 
+                               placeholder="e.g., Senior Product Manager">
+                        <span class="form-hint">The job title you're optimizing for</span>
+                    </div>
+                    <div class="form-group">
+                        <label for="industry">Industry/Niche</label>
+                        <input type="text" id="industry" name="industry" 
+                               placeholder="e.g., SaaS, FinTech, AI">
+                        <span class="form-hint">Your target industry</span>
+                    </div>
+                </div>
+
                 <div class="form-group">
                     <label for="headline">Current Headline</label>
-                    <input type="text" id="headline" name="headline" placeholder="e.g., Software Engineer at Google | AI Enthusiast">
-                    <span class="form-hint">Your current LinkedIn headline (120 characters max)</span>
+                    <input type="text" id="headline" name="headline" 
+                           placeholder="e.g., Software Engineer at Google | AI Enthusiast">
+                    <span class="form-hint">Your LinkedIn headline (220 chars max)</span>
                 </div>
 
                 <div class="form-group">
                     <label for="about">About Section</label>
-                    <textarea id="about" name="about" rows="6" placeholder="Paste your current About section here..."></textarea>
-                    <span class="form-hint">Your LinkedIn summary (2600 characters max)</span>
+                    <textarea id="about" name="about" rows="6" 
+                              placeholder="Paste your current About section..."></textarea>
+                    <span class="form-hint">Your LinkedIn summary (2600 chars max)</span>
                 </div>
 
                 <div class="form-group">
                     <label for="experience">Experience Description</label>
-                    <textarea id="experience" name="experience" rows="6" placeholder="Paste your experience bullet points or description..."></textarea>
-                    <span class="form-hint">We'll optimize using the STAR method</span>
+                    <textarea id="experience" name="experience" rows="6" 
+                              placeholder="Paste experience bullet points or description..."></textarea>
+                    <span class="form-hint">We'll optimize using STAR method</span>
                 </div>
 
                 <div class="form-group">
                     <label for="skills">Current Skills</label>
-                    <textarea id="skills" name="skills" rows="3" placeholder="List your skills separated by commas..."></textarea>
-                    <span class="form-hint">We'll suggest additional relevant skills</span>
+                    <textarea id="skills" name="skills" rows="3" 
+                              placeholder="Python, JavaScript, Project Management..."></textarea>
+                    <span class="form-hint">Comma-separated list of your skills</span>
+                </div>
+
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" name="include_ssi" value="true" checked>
+                        Include LinkedIn SSI (Social Selling Index) tips
+                    </label>
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-block">
-                    <i class="fas fa-magic"></i> Optimize Profile
+                    <i class="fas fa-magic"></i> Optimize My Profile
                 </button>
             </form>
         </div>
@@ -46,6 +73,11 @@
         <div class="tool-result-section full-width">
             <div class="result-header">
                 <h2>Your Optimized Profile</h2>
+                <div class="result-actions">
+                    <button class="btn btn-primary btn-sm" onclick="downloadProfile()">
+                        <i class="fas fa-download"></i> Download All
+                    </button>
+                </div>
             </div>
 
             {% if result.error %}
@@ -54,15 +86,42 @@
                 <p>{{ result.error }}</p>
             </div>
             {% else %}
+
+            <!-- Profile Score -->
+            {% if result.profile_score %}
+            <div class="profile-score-card">
+                <div class="score-circle">
+                    <div class="score-number">{{ result.profile_score.overall }}/100</div>
+                    <div class="score-label">Profile Strength</div>
+                </div>
+                <div class="score-breakdown">
+                    {% for category, score in result.profile_score.breakdown.items() %}
+                    <div class="score-item">
+                        <span class="score-cat">{{ category }}</span>
+                        <div class="score-bar">
+                            <div class="score-fill" style="width: '{{ score }}%;'"></div>
+                        </div>
+                        <span class="score-num">{{ score }}%</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
             <div class="profile-results-grid">
+                <!-- Headline Variations -->
                 {% if result.headline_variations %}
                 <div class="result-card">
                     <div class="result-section">
                         <h3><i class="fas fa-heading"></i> Headline Variations</h3>
+                        <p class="section-note">Choose the one that best represents your value proposition</p>
                         <div class="headline-options">
                             {% for headline in result.headline_variations %}
                             <div class="headline-option">
-                                <p>{{ headline }}</p>
+                                <div class="headline-text">
+                                    <i class="fas fa-check-circle"></i>
+                                    <p>{{ headline }}</p>
+                                </div>
                                 <button class="btn btn-sm btn-outline" onclick="copyText('{{ headline }}')">
                                     <i class="fas fa-copy"></i>
                                 </button>
@@ -73,71 +132,124 @@
                 </div>
                 {% endif %}
 
+                <!-- About Section Comparison -->
                 {% if result.optimized_about %}
-                <div class="result-card">
+                <div class="result-card full-width">
                     <div class="result-section">
-                        <h3><i class="fas fa-user"></i> Optimized About Section</h3>
-                        <div class="content-box" id="optimized-about">{{ result.optimized_about }}</div>
-                        <button class="btn btn-outline btn-sm" onclick="copyToClipboard('optimized-about')" style="margin-top: 10px;">
-                            <i class="fas fa-copy"></i> Copy
-                        </button>
-                        <button class="btn btn-primary btn-sm" onclick="saveProfileDraft('about')" style="margin-top: 10px;">
-                            <i class="fas fa-save"></i> Save
-                        </button>
+                        <h3><i class="fas fa-user"></i> About Section — Before vs After</h3>
+                        <div class="comparison-grid">
+                            <div class="comparison-box">
+                                <h4>❌ Before</h4>
+                                <div class="content-box old-content">{{ request.form.get('about', 'Not provided') }}</div>
+                            </div>
+                            <div class="comparison-box">
+                                <h4>✅ After (Optimized)</h4>
+                                <div class="content-box new-content" id="optimized-about">{{ result.optimized_about }}</div>
+                            </div>
+                        </div>
+                        <div class="section-actions">
+                            <button class="btn btn-outline btn-sm" onclick="copyToClipboard('optimized-about')">
+                                <i class="fas fa-copy"></i> Copy
+                            </button>
+                            <button class="btn btn-primary btn-sm" onclick="saveProfileDraft('about')">
+                                <i class="fas fa-save"></i> Save to Drafts
+                            </button>
+                        </div>
                     </div>
                 </div>
                 {% endif %}
 
+                <!-- Experience -->
                 {% if result.optimized_experience %}
-                <div class="result-card">
+                <div class="result-card full-width">
                     <div class="result-section">
-                        <h3><i class="fas fa-briefcase"></i> Optimized Experience (STAR Method)</h3>
+                        <h3><i class="fas fa-briefcase"></i> Experience (STAR Method)</h3>
+                        <p class="section-note">Situation → Task → Action → Result</p>
                         <div class="content-box" id="optimized-experience">{{ result.optimized_experience }}</div>
-                        <button class="btn btn-outline btn-sm" onclick="copyToClipboard('optimized-experience')" style="margin-top: 10px;">
-                            <i class="fas fa-copy"></i> Copy
-                        </button>
-                        <button class="btn btn-primary btn-sm" onclick="saveProfileDraft('experience')" style="margin-top: 10px;">
-                            <i class="fas fa-save"></i> Save
-                        </button>
+                        <div class="section-actions">
+                            <button class="btn btn-outline btn-sm" onclick="copyToClipboard('optimized-experience')">
+                                <i class="fas fa-copy"></i> Copy
+                            </button>
+                            <button class="btn btn-primary btn-sm" onclick="saveProfileDraft('experience')">
+                                <i class="fas fa-save"></i> Save to Drafts
+                            </button>
+                        </div>
                     </div>
                 </div>
                 {% endif %}
 
+                <!-- Skills Grid -->
                 {% if result.skills_suggestions %}
                 <div class="result-card">
                     <div class="result-section">
-                        <h3><i class="fas fa-tools"></i> Suggested Skills</h3>
+                        <h3><i class="fas fa-tools"></i> Suggested Skills ({{ result.skills_suggestions|length }})</h3>
+                        <p class="section-note">Add these to your profile to improve searchability</p>
                         <div class="skills-grid">
                             {% for skill in result.skills_suggestions %}
-                            <span class="skill-tag">{{ skill }}</span>
+                            <span class="skill-tag" onclick="copyText('{{ skill }}')">{{ skill }}</span>
                             {% endfor %}
                         </div>
                     </div>
                 </div>
                 {% endif %}
 
+                <!-- SEO Keywords -->
                 {% if result.keyword_suggestions %}
                 <div class="result-card">
                     <div class="result-section">
-                        <h3><i class="fas fa-search"></i> SEO Keywords to Include</h3>
+                        <h3><i class="fas fa-search"></i> SEO Keywords</h3>
+                        <p class="section-note">Sprinkle these throughout your profile for better visibility</p>
                         <div class="keywords-list">
                             {% for keyword in result.keyword_suggestions %}
-                            <span class="keyword-tag">{{ keyword }}</span>
+                            <span class="keyword-tag" onclick="copyText('{{ keyword }}')">{{ keyword }}</span>
                             {% endfor %}
                         </div>
                     </div>
                 </div>
                 {% endif %}
 
-                {% if result.profile_tips %}
+                <!-- Visual Branding -->
+                {% if result.visual_suggestions %}
                 <div class="result-card">
                     <div class="result-section">
-                        <h3><i class="fas fa-lightbulb"></i> Additional Tips</h3>
+                        <h3><i class="fas fa-camera"></i> Profile Photo & Banner Tips</h3>
                         <ul class="tips-list">
-                            {% for tip in result.profile_tips %}
+                            {% for tip in result.visual_suggestions %}
                             <li><i class="fas fa-check-circle"></i> {{ tip }}</li>
                             {% endfor %}
                         </ul>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- SSI Tips -->
+                {% if result.ssi_tips %}
+                <div class="result-card">
+                    <div class="result-section">
+                        <h3><i class="fas fa-chart-line"></i> LinkedIn SSI Tips</h3>
+                        <p class="section-note">Boost your Social Selling Index score</p>
+                        <ul class="tips-list">
+                            {% for tip in result.ssi_tips %}
+                            <li><i class="fas fa-lightbulb"></i> {{ tip }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- General Tips -->
+                {% if result.profile_tips %}
+                <div class="result-card full-width">
+                    <div class="result-section">
+                        <h3><i class="fas fa-rocket"></i> Additional Optimization Tips</h3>
+                        <div class="tips-grid">
+                            {% for tip in result.profile_tips %}
+                            <div class="tip-item">
+                                <i class="fas fa-check-double"></i>
+                                <span>{{ tip }}</span>
+                            </div>
+                            {% endfor %}
+                        </div>
                     </div>
                 </div>
                 {% endif %}
@@ -153,13 +265,13 @@ function copyToClipboard(elementId) {
     const element = document.getElementById(elementId);
     const text = element.innerText;
     navigator.clipboard.writeText(text).then(() => {
-        showNotification('Copied to clipboard!', 'success');
+        showNotification('Copied to clipboard! ✓', 'success');
     });
 }
 
 function copyText(text) {
     navigator.clipboard.writeText(text).then(() => {
-        showNotification('Copied to clipboard!', 'success');
+        showNotification('Copied! ✓', 'success');
     });
 }
 
@@ -167,17 +279,15 @@ function saveProfileDraft(type) {
     let content, title;
     if (type === 'about') {
         content = document.getElementById('optimized-about').innerText;
-        title = 'Profile: Optimized About Section';
+        title = 'LinkedIn Profile: Optimized About Section';
     } else {
         content = document.getElementById('optimized-experience').innerText;
-        title = 'Profile: Optimized Experience';
+        title = 'LinkedIn Profile: Optimized Experience';
     }
     
     fetch('/save-draft', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             title: title,
             content: content,
@@ -187,11 +297,75 @@ function saveProfileDraft(type) {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            showNotification('Saved to drafts!', 'success');
+            showNotification('Saved to drafts! 📁', 'success');
         } else {
             showNotification('Error saving draft', 'error');
         }
     });
+}
+
+function downloadProfile() {
+    let content = 'OPTIMIZED LINKEDIN PROFILE\n';
+    content += '='.repeat(60) + '\n\n';
+    
+    // Headline
+    const headlines = document.querySelectorAll('.headline-option p');
+    if (headlines.length > 0) {
+        content += 'HEADLINE OPTIONS:\n';
+        headlines.forEach((h, i) => {
+            content += `${i+1}. ${h.innerText}\n`;
+        });
+        content += '\n';
+    }
+    
+    // About
+    const about = document.getElementById('optimized-about');
+    if (about) {
+        content += 'ABOUT SECTION:\n';
+        content += about.innerText + '\n\n';
+    }
+    
+    // Experience
+    const exp = document.getElementById('optimized-experience');
+    if (exp) {
+        content += 'EXPERIENCE:\n';
+        content += exp.innerText + '\n\n';
+    }
+    
+    // Skills
+    const skills = Array.from(document.querySelectorAll('.skill-tag')).map(s => s.innerText);
+    if (skills.length > 0) {
+        content += 'SUGGESTED SKILLS:\n';
+        content += skills.join(', ') + '\n\n';
+    }
+    
+    // Keywords
+    const keywords = Array.from(document.querySelectorAll('.keyword-tag')).map(k => k.innerText);
+    if (keywords.length > 0) {
+        content += 'SEO KEYWORDS:\n';
+        content += keywords.join(', ') + '\n\n';
+    }
+    
+    // Tips
+    const tips = Array.from(document.querySelectorAll('.tip-item span, .tips-list li')).map(t => t.innerText);
+    if (tips.length > 0) {
+        content += 'OPTIMIZATION TIPS:\n';
+        tips.forEach((tip, i) => {
+            content += `${i+1}. ${tip}\n`;
+        });
+    }
+    
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'LinkedIn_Profile_Optimized.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    showNotification('Profile downloaded! 📥', 'success');
 }
 
 function showNotification(message, type) {
@@ -202,4 +376,270 @@ function showNotification(message, type) {
     setTimeout(() => notification.remove(), 3000);
 }
 </script>
+
+<style>
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+/* Profile Score Card */
+.profile-score-card {
+    display: flex;
+    gap: 32px;
+    padding: 24px;
+    background: linear-gradient(135deg, var(--primary-color), var(--primary-light));
+    border-radius: var(--radius-lg);
+    margin-bottom: 24px;
+    color: white;
+    align-items: center;
+}
+
+.score-circle {
+    text-align: center;
+    padding: 20px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 50%;
+    min-width: 140px;
+    border: 3px solid rgba(255,255,255,0.3);
+}
+
+.score-number {
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.score-label {
+    font-size: 0.85rem;
+    opacity: 0.9;
+    margin-top: 8px;
+}
+
+.score-breakdown {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.score-item {
+    display: grid;
+    grid-template-columns: 120px 1fr 50px;
+    align-items: center;
+    gap: 12px;
+}
+
+.score-cat {
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.score-bar {
+    height: 8px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.score-fill {
+    height: 100%;
+    background: white;
+    border-radius: 10px;
+    transition: width 0.6s ease;
+}
+
+.score-num {
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: right;
+}
+
+/* Headline Options */
+.headline-options {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.headline-option {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--bg-color);
+    border-radius: var(--radius);
+    border: 2px solid var(--border-color);
+    transition: border-color 0.2s;
+}
+
+.headline-option:hover {
+    border-color: var(--primary-color);
+}
+
+.headline-text {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    flex: 1;
+}
+
+.headline-text i {
+    color: var(--primary-color);
+    margin-top: 2px;
+    font-size: 0.9rem;
+}
+
+.headline-text p {
+    margin: 0;
+    line-height: 1.5;
+    font-size: 0.95rem;
+}
+
+/* Before/After Comparison */
+.comparison-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-top: 16px;
+}
+
+.comparison-box h4 {
+    font-size: 0.95rem;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--border-color);
+}
+
+.old-content {
+    background: #fff5f5;
+    border-left: 3px solid #dc3545;
+    opacity: 0.8;
+}
+
+.new-content {
+    background: #f0fdf4;
+    border-left: 3px solid #28a745;
+}
+
+.section-note {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-top: 4px;
+    margin-bottom: 12px;
+}
+
+.section-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+/* Skills & Keywords */
+.skills-grid, .keywords-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.skill-tag, .keyword-tag {
+    display: inline-block;
+    padding: 8px 14px;
+    background: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.skill-tag {
+    color: var(--primary-color);
+    font-weight: 500;
+}
+
+.keyword-tag {
+    color: #6366f1;
+    font-weight: 500;
+}
+
+.skill-tag:hover {
+    background: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+}
+
+.keyword-tag:hover {
+    background: #6366f1;
+    color: white;
+    border-color: #6366f1;
+}
+
+/* Tips Grid */
+.tips-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.tip-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    background: var(--bg-color);
+    border-radius: var(--radius);
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+.tip-item i {
+    color: #28a745;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+.tips-list {
+    list-style: none;
+    padding: 0;
+    margin: 12px 0 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.tips-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px;
+    background: var(--bg-color);
+    border-radius: var(--radius);
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+.tips-list i {
+    color: var(--primary-color);
+    margin-top: 2px;
+}
+
+@media (max-width: 768px) {
+    .form-row {
+        grid-template-columns: 1fr;
+    }
+    .comparison-grid {
+        grid-template-columns: 1fr;
+    }
+    .profile-score-card {
+        flex-direction: column;
+    }
+}
+</style>
+
 {% endblock %}

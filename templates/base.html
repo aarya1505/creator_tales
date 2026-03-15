@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,6 +7,13 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        (function() {
+            var t = localStorage.getItem('ct_theme') || 'light';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
 </head>
 <body>
     <nav class="navbar">
@@ -15,65 +22,319 @@
                 <i class="fas fa-feather-alt"></i>
                 <span>Creator Tales</span>
             </a>
-            
-            {% if current_user.is_authenticated %}
+
             <button class="mobile-menu-btn" id="mobileMenuBtn">
                 <i class="fas fa-bars"></i>
             </button>
-            
+
+            {% if current_user.is_authenticated %}
             <ul class="nav-menu" id="navMenu">
-                <li><a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}"><i class="fas fa-home"></i> Dashboard</a></li>
+                <li>
+                    <a href="{{ url_for('dashboard') }}"
+                       class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                        <i class="fas fa-home"></i> Dashboard
+                    </a>
+                </li>
                 <li class="nav-dropdown">
-                    <a href="#" class="nav-link dropdown-toggle"><i class="fas fa-magic"></i> AI Tools <i class="fas fa-chevron-down"></i></a>
+                    <a class="nav-link dropdown-toggle">
+                        <i class="fas fa-tools"></i> AI Tools
+                        <i class="fas fa-chevron-down"></i>
+                    </a>
                     <ul class="dropdown-menu">
-                        <li><a href="{{ url_for('post_generator') }}"><i class="fas fa-pen"></i> Post Generator</a></li>
-                        <li><a href="{{ url_for('content_rewriter') }}"><i class="fas fa-sync-alt"></i> Content Rewriter</a></li>
-                        <li><a href="{{ url_for('carousel_generator') }}"><i class="fas fa-images"></i> Carousel Generator</a></li>
-                        <li><a href="{{ url_for('profile_optimizer') }}"><i class="fas fa-user-edit"></i> Profile Optimizer</a></li>
-                        <li><a href="{{ url_for('message_generator') }}"><i class="fas fa-envelope"></i> Message Generator</a></li>
-                        <li><a href="{{ url_for('calendar_generator') }}"><i class="fas fa-calendar-alt"></i> Content Calendar</a></li>
+                        <li><a href="{{ url_for('post_generator') }}">
+                            <i class="fas fa-pen"></i> Post Generator</a></li>
+                        <li><a href="{{ url_for('content_rewriter') }}">
+                            <i class="fas fa-sync"></i> Content Rewriter</a></li>
+                        <li><a href="{{ url_for('carousel_generator') }}">
+                            <i class="fas fa-images"></i> Carousel Creator</a></li>
+                        <li><a href="{{ url_for('profile_optimizer') }}">
+                            <i class="fas fa-user-edit"></i> Profile Optimizer</a></li>
+                        <li><a href="{{ url_for('message_generator') }}">
+                            <i class="fas fa-envelope"></i> Message Generator</a></li>
                     </ul>
                 </li>
-                <li><a href="{{ url_for('drafts') }}" class="nav-link {% if request.endpoint == 'drafts' %}active{% endif %}"><i class="fas fa-folder"></i> Drafts</a></li>
-                <li><a href="{{ url_for('analytics') }}" class="nav-link {% if request.endpoint == 'analytics' %}active{% endif %}"><i class="fas fa-chart-line"></i> Analytics</a></li>
-                <li class="nav-user">
-                    <span class="user-name"><i class="fas fa-user-circle"></i> {{ current_user.name }}</span>
-                    <a href="{{ url_for('logout') }}" class="nav-link logout-btn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                <li>
+                    <a href="{{ url_for('drafts') }}"
+                       class="nav-link {% if request.endpoint == 'drafts' %}active{% endif %}">
+                        <i class="fas fa-bookmark"></i> Drafts
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('smart_calendar') }}"
+                       class="nav-link {% if request.endpoint == 'smart_calendar' %}active{% endif %}">
+                        <i class="fas fa-calendar-check"></i> Content Strategist
+                    </a>
+                </li>
+
+                <li>
+                    <div class="nav-user">
+                        <div class="profile-dropdown-wrapper" id="profileWrapper">
+                            <button class="profile-trigger" id="profileTrigger">
+                                <i class="fas fa-user-circle"></i>
+                                <span class="user-name">{{ current_user.name }}</span>
+                                <i class="fas fa-chevron-down profile-chevron"></i>
+                            </button>
+
+                            <div class="profile-dropdown-menu" id="profileDropdown">
+                                <div class="pd-header">
+                                    <div class="pd-avatar">{{ current_user.name[0].upper() }}</div>
+                                    <div>
+                                        <div class="pd-name">{{ current_user.name }}</div>
+                                        <div class="pd-email">{{ current_user.email }}</div>
+                                    </div>
+                                </div>
+
+                                <div class="pd-divider"></div>
+
+                                <div class="pd-item pd-theme-row">
+                                    <span><i class="fas fa-palette"></i> Theme</span>
+                                    <div class="theme-switch-wrap">
+                                        <span class="theme-label">☀️</span>
+                                        <label class="theme-switch">
+                                            <input type="checkbox" id="themeToggle">
+                                            <span class="theme-slider"></span>
+                                        </label>
+                                        <span class="theme-label">🌙</span>
+                                    </div>
+                                </div>
+
+                                <div class="pd-divider"></div>
+
+                                <a href="{{ url_for('profile') }}" class="pd-item">
+                                    <i class="fas fa-user-edit"></i> Edit Profile
+                                </a>
+                                <button class="pd-item" onclick="openFeedbackModal()">
+                                    <i class="fas fa-comment-dots"></i> Give Feedback
+                                </button>
+                                <button class="pd-item pd-danger" onclick="openDeleteModal()">
+                                    <i class="fas fa-trash-alt"></i> Delete Account
+                                </button>
+
+                                <div class="pd-divider"></div>
+
+                                <a href="{{ url_for('logout') }}" class="pd-item pd-logout">
+                                    <i class="fas fa-sign-out-alt"></i> Logout
+                                </a>
+                            </div>
+                        </div>
+                    </div>
                 </li>
             </ul>
             {% else %}
-            <ul class="nav-menu">
-                <li><a href="{{ url_for('login') }}" class="nav-link">Login</a></li>
-                <li><a href="{{ url_for('signup') }}" class="nav-link btn-primary">Get Started</a></li>
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="{{ url_for('login') }}"  class="nav-link">Login</a></li>
+                <li><a href="{{ url_for('signup') }}" class="btn btn-primary btn-sm">Get Started</a></li>
             </ul>
             {% endif %}
         </div>
     </nav>
 
-    <main class="main-content">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                <div class="flash-messages">
-                    {% for category, message in messages %}
-                        <div class="flash-message flash-{{ category }}">
-                            <span>{{ message }}</span>
-                            <button class="flash-close" onclick="this.parentElement.remove()">&times;</button>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% endif %}
-        {% endwith %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-messages">
+        {% for category, message in messages %}
+        <div class="flash-message flash-{{ category }}">
+            {{ message }}
+            <button class="flash-close" onclick="this.parentElement.remove()">×</button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
 
+    <main class="main-content">
         {% block content %}{% endblock %}
     </main>
 
     <footer class="footer">
         <div class="footer-content">
-            <p>&copy; 2024 Creator Tales. Build your LinkedIn presence with AI.</p>
+            <p>&copy; 2026 Creator Tales. Built to help you grow on LinkedIn.</p>
         </div>
     </footer>
 
-    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
-    {% block scripts %}{% endblock %}
+    <div class="modal-overlay" id="feedbackModal" style="display:none;">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3><i class="fas fa-comment-dots"></i> Give Feedback</h3>
+                <button class="modal-close" onclick="closeFeedbackModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Category</label>
+                    <select id="fbCategory" class="modal-select">
+                        <option>General</option>
+                        <option>Bug Report</option>
+                        <option>Feature Request</option>
+                        <option>UI / Design</option>
+                        <option>Performance</option>
+                        <option>Content Quality</option>
+                        <option>Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Rating</label>
+                    <div class="star-rating" id="starRating">
+                        <span class="star" data-val="1">★</span>
+                        <span class="star" data-val="2">★</span>
+                        <span class="star" data-val="3">★</span>
+                        <span class="star" data-val="4">★</span>
+                        <span class="star" data-val="5">★</span>
+                    </div>
+                    <input type="hidden" id="fbRating" value="0">
+                </div>
+                <div class="form-group">
+                    <label>Your Message</label>
+                    <textarea id="fbMessage" rows="5" class="modal-textarea"
+                        placeholder="Tell us what you think, what could be better, or report an issue…"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeFeedbackModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="submitFeedback()">
+                    <i class="fas fa-paper-plane"></i> Submit
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="deleteModal" style="display:none;">
+        <div class="modal-box modal-danger-box">
+            <div class="modal-header">
+                <h3><i class="fas fa-trash-alt"></i> Delete Account</h3>
+                <button class="modal-close" onclick="closeDeleteModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="danger-warning">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <p>This will permanently delete your account, all drafts, and all calendars. This action <strong>cannot be reversed</strong>.</p>
+                </div>
+                <div class="form-group" style="margin-top:4px;">
+                    <label>Confirm your password</label>
+                    <input type="password" id="deletePassword" class="modal-input"
+                        placeholder="Enter your password">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeDeleteModal()">Cancel</button>
+                <button class="btn btn-danger" onclick="confirmDelete()">
+                    <i class="fas fa-trash-alt"></i> Yes, Delete Forever
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+        document.getElementById('navMenu').classList.toggle('active');
+    });
+
+    const wrapper = document.getElementById('profileWrapper');
+    const trigger = document.getElementById('profileTrigger');
+    if (wrapper && trigger) {
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            wrapper.classList.toggle('open');
+        });
+        document.addEventListener('click', () => wrapper.classList.remove('open'));
+        document.getElementById('profileDropdown')?.addEventListener('click', e => e.stopPropagation());
+    }
+
+    function applyTheme(mode) {
+        document.documentElement.setAttribute('data-theme', mode);
+        localStorage.setItem('ct_theme', mode);
+        const toggle = document.getElementById('themeToggle');
+        if (toggle) toggle.checked = (mode === 'dark');
+    }
+
+    const savedTheme = localStorage.getItem('ct_theme') || 'light';
+    applyTheme(savedTheme);
+
+    const themeToggle = document.getElementById('themeToggle');
+    if (themeToggle) {
+        themeToggle.addEventListener('change', () => {
+            applyTheme(themeToggle.checked ? 'dark' : 'light');
+        });
+    }
+
+    function setTheme(mode) { applyTheme(mode); }
+
+    document.querySelectorAll('.flash-close').forEach(btn => {
+        btn.addEventListener('click', () => btn.parentElement.remove());
+    });
+
+    function showNotification(msg, type = 'success') {
+        const n = document.createElement('div');
+        n.className = `notification notification-${type}`;
+        n.textContent = msg;
+        document.body.appendChild(n);
+        setTimeout(() => n.remove(), 3500);
+    }
+
+    function openFeedbackModal()  {
+        document.getElementById('feedbackModal').style.display = 'flex';
+        if (wrapper) wrapper.classList.remove('open');
+    }
+    function closeFeedbackModal() { document.getElementById('feedbackModal').style.display = 'none'; }
+
+    let selectedRating = 0;
+    document.querySelectorAll('.star').forEach(star => {
+        star.addEventListener('mouseover', () => highlightStars(+star.dataset.val));
+        star.addEventListener('mouseout',  () => highlightStars(selectedRating));
+        star.addEventListener('click',     () => {
+            selectedRating = +star.dataset.val;
+            document.getElementById('fbRating').value = selectedRating;
+            highlightStars(selectedRating);
+        });
+    });
+    function highlightStars(n) {
+        document.querySelectorAll('.star').forEach(s =>
+            s.classList.toggle('active', +s.dataset.val <= n));
+    }
+
+    function submitFeedback() {
+        const category = document.getElementById('fbCategory').value;
+        const rating   = document.getElementById('fbRating').value;
+        const message  = document.getElementById('fbMessage').value.trim();
+        if (!message) { showNotification('Please write your feedback first.', 'error'); return; }
+        fetch('/submit-feedback', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ category, rating, message })
+        })
+        .then(r => r.json())
+        .then(data => {
+            closeFeedbackModal();
+            showNotification(data.message, data.success ? 'success' : 'error');
+            if (data.success) {
+                document.getElementById('fbMessage').value = '';
+                selectedRating = 0;
+                highlightStars(0);
+            }
+        });
+    }
+
+    function openDeleteModal()  {
+        document.getElementById('deleteModal').style.display = 'flex';
+        if (wrapper) wrapper.classList.remove('open');
+    }
+    function closeDeleteModal() {
+        document.getElementById('deleteModal').style.display = 'none';
+        document.getElementById('deletePassword').value = '';
+    }
+    function confirmDelete() {
+        const pw = document.getElementById('deletePassword').value;
+        if (!pw) { showNotification('Please enter your password.', 'error'); return; }
+        fetch('/delete-account', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ password: pw })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) { window.location.href = '/'; }
+            else { showNotification(data.message, 'error'); }
+        });
+    }
+    </script>
 </body>
 </html>

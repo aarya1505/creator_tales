@@ -4,15 +4,13 @@ import json
 import base64
 from datetime import datetime
 from functools import wraps
+from dotenv import load_dotenv
 
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
 import bcrypt
-import pandas as pd
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
+from flask_mail import Mail, Message
 
 from gemini_helper import (
     generate_linkedin_post,
@@ -20,18 +18,23 @@ from gemini_helper import (
     generate_carousel,
     optimize_profile,
     generate_networking_message,
-    generate_content_calendar,
-    generate_analytics_recommendations
+    generate_smart_calendar,
 )
+load_dotenv()
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = os.environ.get('SESSION_SECRET', 'dev-secret-key-change-in-production')
-DB_USER = "root"        
-DB_PASS = "chaukul%4015D"
-DB_HOST = "localhost"
-DB_NAME = "creatortalesdb"
+app.config['SECRET_KEY'] = os.getenv("SESSION_SECRET")
+DB_USER = os.getenv("DB_USER")
+DB_PASS = os.getenv("DB_PASS")
+DB_HOST = os.getenv("DB_HOST")
+DB_NAME = os.getenv("DB_NAME")
 
-app.config['SQLALCHEMY_DATABASE_URI'] = f"mysql+pymysql://{DB_USER}:{DB_PASS}@{DB_HOST}/{DB_NAME}?charset=utf8mb4"
+app.config['SQLALCHEMY_DATABASE_URI'] = (
+    f"mysql+pymysql://{DB_USER}:{DB_PASS}@{DB_HOST}/{DB_NAME}?charset=utf8mb4"
+)
+
+app.config['SERVER_NAME'] = os.getenv("SERVER_NAME")
+app.config['PREFERRED_URL_SCHEME'] = os.getenv("PREFERRED_URL_SCHEME")
 
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
@@ -40,11 +43,6 @@ db = SQLAlchemy(app)
 login_manager = LoginManager(app)
 login_manager.login_view = 'login'
 login_manager.login_message_category = 'info'
-
-UPLOAD_FOLDER = 'uploads'
-CHARTS_FOLDER = 'static/charts'
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-os.makedirs(CHARTS_FOLDER, exist_ok=True)
 
 
 class User(UserMixin, db.Model):
@@ -55,6 +53,7 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     drafts = db.relationship('Draft', backref='user', lazy=True, cascade='all, delete-orphan')
     calendars = db.relationship('ContentCalendar', backref='user', lazy=True, cascade='all, delete-orphan')
+    smart_calendars = db.relationship('SmartCalendar', backref='user', lazy=True, cascade='all, delete-orphan')
 
     def set_password(self, password):
         self.password_hash = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
@@ -82,6 +81,55 @@ class ContentCalendar(db.Model):
     content = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+
+class SmartCalendar(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    title = db.Column(db.String(200), nullable=False)
+    goal = db.Column(db.String(100), nullable=False)
+    industry = db.Column(db.String(100), nullable=False)
+    experience_level = db.Column(db.String(50), nullable=False)
+    tone = db.Column(db.String(50), nullable=False)
+    posts_per_week = db.Column(db.Integer, nullable=False)
+    duration = db.Column(db.String(20), nullable=False)
+    calendar_data = db.Column(db.Text, nullable=False)  
+    email_templates = db.Column(db.Text, nullable=False)  
+    recovery_data = db.Column(db.Text, nullable=False)  
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    posts = db.relationship('ScheduledPost', backref='calendar', lazy=True, cascade='all, delete-orphan')
+
+
+class ScheduledPost(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    calendar_id = db.Column(db.Integer, db.ForeignKey('smart_calendar.id'), nullable=False)
+    post_date = db.Column(db.Date, nullable=False)
+    post_time = db.Column(db.String(20), nullable=False)
+    post_type = db.Column(db.String(50), nullable=False)
+    topic = db.Column(db.String(200), nullable=False)
+    idea = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), default='pending')  
+    reminder_sent = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    completed_at = db.Column(db.DateTime, nullable=True)
+
+class PasswordResetToken(db.Model):
+    id         = db.Column(db.Integer, primary_key=True)
+    user_id    = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    token      = db.Column(db.String(120), unique=True, nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    used       = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+app.config['MAIL_SERVER'] = os.getenv("MAIL_SERVER")
+app.config['MAIL_PORT'] = int(os.getenv("MAIL_PORT"))
+app.config['MAIL_USE_TLS'] = os.getenv("MAIL_USE_TLS").lower() == "true"
+app.config['MAIL_USERNAME'] = os.getenv("MAIL_USERNAME")
+app.config['MAIL_PASSWORD'] = os.getenv("MAIL_PASSWORD")
+app.config['MAIL_DEFAULT_SENDER'] = os.getenv("MAIL_DEFAULT_SENDER")
+
+mail = Mail(app)
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -161,14 +209,31 @@ def logout():
     flash('You have been logged out.', 'info')
     return redirect(url_for('index'))
 
-
 @app.route('/dashboard')
 @login_required
 def dashboard():
+    from datetime import date
+
     recent_drafts = Draft.query.filter_by(user_id=current_user.id).order_by(Draft.updated_at.desc()).limit(5).all()
-    saved_calendars = ContentCalendar.query.filter_by(user_id=current_user.id).order_by(ContentCalendar.created_at.desc()).limit(3).all()
+    saved_calendars = SmartCalendar.query.filter_by(user_id=current_user.id).order_by(SmartCalendar.created_at.desc()).limit(3).all()
     total_drafts = Draft.query.filter_by(user_id=current_user.id).count()
-    return render_template('dashboard.html', recent_drafts=recent_drafts, saved_calendars=saved_calendars, total_drafts=total_drafts)
+
+    today = date.today()
+    upcoming_posts = ScheduledPost.query\
+        .join(SmartCalendar, ScheduledPost.calendar_id == SmartCalendar.id)\
+        .filter(
+            SmartCalendar.user_id == current_user.id,
+            ScheduledPost.status == 'pending',
+            ScheduledPost.post_date >= today
+        )\
+        .order_by(ScheduledPost.post_date.asc())\
+        .limit(4).all()
+
+    return render_template('dashboard.html',
+                           recent_drafts=recent_drafts,
+                           saved_calendars=saved_calendars,
+                           total_drafts=total_drafts,
+                           upcoming_posts=upcoming_posts)
 
 
 @app.route('/post-generator', methods=['GET', 'POST'])
@@ -207,11 +272,13 @@ def content_rewriter():
 def carousel_generator():
     result = None
     if request.method == 'POST':
-        topic = request.form.get('topic', '')
-        niche = request.form.get('niche', '')
+        topic      = request.form.get('topic', '')
+        niche      = request.form.get('niche', '')
+        num_slides = int(request.form.get('num_slides', 5))
+        style      = request.form.get('style', 'educational')
 
         if topic:
-            result = generate_carousel(topic, niche)
+            result = generate_carousel(topic, niche, num_slides, style)
 
     return render_template('carousel_generator.html', result=result)
 
@@ -221,16 +288,19 @@ def carousel_generator():
 def profile_optimizer():
     result = None
     if request.method == 'POST':
-        about = request.form.get('about', '')
-        headline = request.form.get('headline', '')
-        experience = request.form.get('experience', '')
-        skills = request.form.get('skills', '')
+        about       = request.form.get('about', '')
+        headline    = request.form.get('headline', '')
+        experience  = request.form.get('experience', '')
+        skills      = request.form.get('skills', '')
+        target_role = request.form.get('target_role', '')
+        industry    = request.form.get('industry', '')
+        include_ssi = request.form.get('include_ssi') == 'true'
 
         if any([about, headline, experience, skills]):
-            result = optimize_profile(about, headline, experience, skills)
+            result = optimize_profile(about, headline, experience, skills, 
+                                     target_role, industry, include_ssi)
 
     return render_template('profile_optimizer.html', result=result)
-
 
 @app.route('/message-generator', methods=['GET', 'POST'])
 @login_required
@@ -247,19 +317,149 @@ def message_generator():
     return render_template('message_generator.html', result=result)
 
 
-@app.route('/calendar-generator', methods=['GET', 'POST'])
+@app.route('/smart-calendar', methods=['GET', 'POST'])
 @login_required
-def calendar_generator():
+def smart_calendar():
     result = None
     if request.method == 'POST':
-        niche = request.form.get('niche', '')
+        name = request.form.get('name', current_user.name)
+        goal = request.form.get('goal', '')
+        industry = request.form.get('industry', '')
+        experience_level = request.form.get('experience_level', '')
+        tone = request.form.get('tone', 'professional')
+        posts_per_week = int(request.form.get('posts_per_week', 3))
         duration = request.form.get('duration', 'weekly')
-        goals = request.form.get('goals', '')
 
-        if niche:
-            result = generate_content_calendar(niche, duration, goals)
+        if all([goal, industry, experience_level]):
+            result = generate_smart_calendar(
+                name, goal, industry, experience_level, 
+                tone, posts_per_week, duration
+            )
 
-    return render_template('calendar_generator.html', result=result)
+    saved_calendars = SmartCalendar.query.filter_by(user_id=current_user.id).order_by(SmartCalendar.created_at.desc()).all()
+    
+    return render_template('smart_calendar.html', result=result, saved_calendars=saved_calendars)
+
+
+@app.route('/save-smart-calendar', methods=['POST'])
+@login_required
+def save_smart_calendar():
+    data = request.get_json()
+    
+    try:
+        calendar = SmartCalendar(
+            user_id=current_user.id,
+            title=data.get('title', 'My Smart Calendar'),
+            goal=data.get('goal', ''),
+            industry=data.get('industry', ''),
+            experience_level=data.get('experience_level', ''),
+            tone=data.get('tone', 'professional'),
+            posts_per_week=data.get('posts_per_week', 3),
+            duration=data.get('duration', 'weekly'),
+            calendar_data=json.dumps(data.get('calendar', [])),
+            email_templates=json.dumps(data.get('email_templates', {})),
+            recovery_data=json.dumps(data.get('missed_post_recovery', {}))
+        )
+        db.session.add(calendar)
+        db.session.flush()  
+        
+        for post_data in data.get('calendar', []):
+            clean_time = post_data['time'].replace(' IST', '').replace('IST', '').strip()
+            scheduled_post = ScheduledPost(
+                calendar_id=calendar.id,
+                post_date=datetime.strptime(post_data['date'], '%Y-%m-%d').date(),
+                post_time=clean_time,
+                post_type=post_data['post_type'],
+                topic=post_data['topic'],
+                idea=post_data['idea']
+            )
+            db.session.add(scheduled_post)
+        
+        db.session.commit()
+        
+        return jsonify({'success': True, 'message': 'Smart calendar saved successfully!', 'calendar_id': calendar.id})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': f'Error saving calendar: {str(e)}'})
+
+
+@app.route('/view-smart-calendar/<int:calendar_id>')
+@login_required
+def view_smart_calendar(calendar_id):
+    from email_scheduler import update_post_statuses 
+    calendar = SmartCalendar.query.get_or_404(calendar_id)
+    
+    if calendar.user_id != current_user.id:
+        flash('Access denied.', 'error')
+        return redirect(url_for('smart_calendar'))
+    
+    update_post_statuses(app, db, ScheduledPost)
+    
+    calendar_posts = json.loads(calendar.calendar_data)
+    email_templates = json.loads(calendar.email_templates)
+    recovery_data = json.loads(calendar.recovery_data)
+    
+    scheduled_posts = ScheduledPost.query.filter_by(calendar_id=calendar_id).order_by(ScheduledPost.post_date).all()
+    
+    return render_template('view_smart_calendar.html', 
+                         calendar=calendar, 
+                         calendar_posts=calendar_posts,
+                         email_templates=email_templates,
+                         recovery_data=recovery_data,
+                         scheduled_posts=scheduled_posts)
+
+
+@app.route('/update-post-status/<int:post_id>', methods=['POST'])
+@login_required
+def update_post_status(post_id):
+    data = request.get_json()
+    scheduled_post = ScheduledPost.query.get_or_404(post_id)
+    
+    if scheduled_post.calendar.user_id != current_user.id:
+        return jsonify({'success': False, 'message': 'Access denied.'})
+    
+    new_status = data.get('status')
+    if new_status in ['pending', 'completed', 'missed', 'recovered']:
+        scheduled_post.status = new_status
+        if new_status == 'completed':
+            scheduled_post.completed_at = datetime.utcnow()
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'Post status updated!'})
+    
+    return jsonify({'success': False, 'message': 'Invalid status.'})
+
+
+@app.route('/generate-recovery-post/<int:post_id>', methods=['POST'])
+@login_required
+def generate_recovery_post(post_id):
+    scheduled_post = ScheduledPost.query.get_or_404(post_id)
+    
+    if scheduled_post.calendar.user_id != current_user.id:
+        return jsonify({'success': False, 'message': 'Access denied.'})
+    
+    recovery_data = json.loads(scheduled_post.calendar.recovery_data)
+    quick_post = recovery_data.get('quick_post', '')
+    
+    return jsonify({
+        'success': True, 
+        'post_content': quick_post,
+        'topic': scheduled_post.topic,
+        'idea': scheduled_post.idea
+    })
+
+
+@app.route('/delete-smart-calendar/<int:calendar_id>', methods=['POST'])
+@login_required
+def delete_smart_calendar(calendar_id):
+    calendar = SmartCalendar.query.get_or_404(calendar_id)
+    
+    if calendar.user_id != current_user.id:
+        return jsonify({'success': False, 'message': 'Access denied.'})
+    
+    db.session.delete(calendar)
+    db.session.commit()
+    
+    return jsonify({'success': True, 'message': 'Calendar deleted successfully!'})
 
 
 @app.route('/save-calendar', methods=['POST'])
@@ -345,272 +545,171 @@ def delete_draft(draft_id):
     db.session.commit()
     return jsonify({'success': True, 'message': 'Draft deleted successfully!'})
 
+def send_reminder_email(user_email, subject, body):
+    try:
+        msg = Message(
+            subject=subject,
+            recipients=[user_email],
+            body=body
+        )
+        mail.send(msg)
+        return True
+    except Exception as e:
+        print(f"Error sending email: {e}")
+        return False
 
-@app.route('/analytics', methods=['GET', 'POST'])
+@app.route('/profile')
 @login_required
-def analytics():
-    analysis_result = None
-    charts = []
-    ai_recommendations = None
+def profile():
+    return render_template('profile.html')
 
+
+@app.route('/change-password-request', methods=['POST'])
+@login_required
+def change_password_request():
+    import secrets
+    from datetime import timedelta
+    # Store token in DB so it works even in new browser tabs
+    raw_token = secrets.token_urlsafe(32)
+    expires   = datetime.utcnow() + timedelta(hours=1)
+    # Delete any existing unused tokens for this user
+    PasswordResetToken.query.filter_by(user_id=current_user.id, used=False).delete()
+    db.session.commit()
+    prt = PasswordResetToken(
+        user_id    = current_user.id,
+        token      = raw_token,
+        expires_at = expires
+    )
+    db.session.add(prt)
+    db.session.commit()
+    reset_link = url_for('change_password_verify', token=raw_token, _external=True)
+    try:
+        msg = Message(
+            subject="Creator Tales – Verify Password Change",
+            recipients=[current_user.email],
+            html=f'''
+            <div style="font-family:Inter,sans-serif;max-width:520px;margin:auto;
+                        padding:32px;background:#f8f9fa;border-radius:12px;">
+              <h2 style="color:#0077B5;margin-bottom:8px;">Password Change Request</h2>
+              <p style="color:#555;">Hi {current_user.name},</p>
+              <p style="color:#555;">Click below to set a new password.
+                 This link expires in <strong>1 hour</strong>.</p>
+              <a href="{reset_link}"
+                 style="display:inline-block;margin:24px 0;padding:14px 28px;
+                        background:#0077B5;color:#fff;border-radius:8px;
+                        text-decoration:none;font-weight:600;">
+                Verify &amp; Change Password
+              </a>
+              <p style="color:#999;font-size:13px;">
+                If you didn't request this, you can safely ignore this email.
+              </p>
+            </div>'''
+        )
+        mail.send(msg)
+        return jsonify({'success': True,
+                        'message': f'Verification email sent to {current_user.email}'})
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error sending email: {str(e)}'})
+
+
+@app.route('/change-password/<token>', methods=['GET', 'POST'])
+@login_required
+def change_password_verify(token):
+    # Look up token in DB (works across browser tabs / email clients)
+    prt = PasswordResetToken.query.filter_by(token=token, used=False).first()
+    if not prt:
+        flash('Invalid verification link. Please request a new one from your profile.', 'error')
+        return redirect(url_for('profile'))
+    if prt.user_id != current_user.id:
+        flash('This link belongs to a different account.', 'error')
+        return redirect(url_for('profile'))
+    if datetime.utcnow() > prt.expires_at:
+        prt.used = True
+        db.session.commit()
+        flash('Verification link has expired. Please request a new one.', 'error')
+        return redirect(url_for('profile'))
     if request.method == 'POST':
-        if 'analytics_file' not in request.files:
-            flash('No file uploaded.', 'error')
-            return render_template('analytics.html')
-
-        file = request.files['analytics_file']
-        if file.filename == '':
-            flash('No file selected.', 'error')
-            return render_template('analytics.html')
-
-        if file and (file.filename.endswith('.csv') or file.filename.endswith('.xlsx') or file.filename.endswith('.xls')):
-            try:
-                if file.filename.endswith('.csv'):
-                    df = pd.read_csv(file)
-                else:
-                    df = pd.read_excel(file)
-
-                analysis_result, charts = analyze_linkedin_data(df, current_user.id)
-                
-                if analysis_result:
-                    ai_recommendations = generate_analytics_recommendations(analysis_result)
-
-            except Exception as e:
-                flash(f'Error processing file: {str(e)}', 'error')
-        else:
-            flash('Please upload a CSV or Excel file.', 'error')
-
-    return render_template('analytics.html', analysis=analysis_result, charts=charts, recommendations=ai_recommendations)
+        new_pw  = request.form.get('new_password', '')
+        conf_pw = request.form.get('confirm_password', '')
+        if len(new_pw) < 6:
+            flash('Password must be at least 6 characters.', 'error')
+            return render_template('change_password.html', token=token)
+        if new_pw != conf_pw:
+            flash('Passwords do not match.', 'error')
+            return render_template('change_password.html', token=token)
+        current_user.set_password(new_pw)
+        prt.used = True
+        db.session.commit()
+        flash('Password changed successfully! 🎉', 'success')
+        return redirect(url_for('dashboard'))
+    return render_template('change_password.html', token=token)
 
 
-def analyze_linkedin_data(df, user_id):
-    df.columns = df.columns.str.lower().str.strip()
-    
-    possible_columns = {
-        'impressions': ['impressions', 'views', 'impression', 'view'],
-        'reactions': ['reactions', 'likes', 'reaction', 'like'],
-        'comments': ['comments', 'comment'],
-        'shares': ['shares', 'share', 'reposts', 'repost'],
-        'date': ['date', 'publish date', 'published', 'post date', 'created'],
-        'title': ['title', 'post title', 'content', 'post', 'text'],
-        'type': ['type', 'post type', 'content type', 'format']
-    }
-    
-    column_mapping = {}
-    for standard_name, alternatives in possible_columns.items():
-        for alt in alternatives:
-            if alt in df.columns:
-                column_mapping[standard_name] = alt
-                break
-    
-    analysis = {
-        'total_posts': len(df),
-        'date_range': 'N/A',
-        'avg_impressions': 0,
-        'avg_reactions': 0,
-        'avg_comments': 0,
-        'avg_shares': 0,
-        'total_impressions': 0,
-        'total_reactions': 0,
-        'total_comments': 0,
-        'total_shares': 0,
-        'engagement_rate': 0,
-        'top_posts': [],
-        'best_day': 'N/A',
-        'best_content_type': 'N/A',
-        'posting_frequency': 'N/A'
-    }
-    
-    charts = []
-    
-    if 'impressions' in column_mapping:
-        imp_col = column_mapping['impressions']
-        df[imp_col] = pd.to_numeric(df[imp_col], errors='coerce').fillna(0)
-        analysis['total_impressions'] = int(df[imp_col].sum())
-        analysis['avg_impressions'] = round(df[imp_col].mean(), 2)
-    
-    if 'reactions' in column_mapping:
-        react_col = column_mapping['reactions']
-        df[react_col] = pd.to_numeric(df[react_col], errors='coerce').fillna(0)
-        analysis['total_reactions'] = int(df[react_col].sum())
-        analysis['avg_reactions'] = round(df[react_col].mean(), 2)
-    
-    if 'comments' in column_mapping:
-        comm_col = column_mapping['comments']
-        df[comm_col] = pd.to_numeric(df[comm_col], errors='coerce').fillna(0)
-        analysis['total_comments'] = int(df[comm_col].sum())
-        analysis['avg_comments'] = round(df[comm_col].mean(), 2)
-    
-    if 'shares' in column_mapping:
-        share_col = column_mapping['shares']
-        df[share_col] = pd.to_numeric(df[share_col], errors='coerce').fillna(0)
-        analysis['total_shares'] = int(df[share_col].sum())
-        analysis['avg_shares'] = round(df[share_col].mean(), 2)
-    
-    if analysis['total_impressions'] > 0:
-        total_engagement = analysis['total_reactions'] + analysis['total_comments'] + analysis['total_shares']
-        analysis['engagement_rate'] = round((total_engagement / analysis['total_impressions']) * 100, 2)
-    
-    if 'date' in column_mapping:
-        date_col = column_mapping['date']
-        df[date_col] = pd.to_datetime(df[date_col], errors='coerce')
-        valid_dates = df[date_col].dropna()
-        if len(valid_dates) > 0:
-            analysis['date_range'] = f"{valid_dates.min().strftime('%Y-%m-%d')} to {valid_dates.max().strftime('%Y-%m-%d')}"
-            
-            df['day_of_week'] = df[date_col].dt.day_name()
-            if 'impressions' in column_mapping:
-                day_performance = df.groupby('day_of_week')[column_mapping['impressions']].mean()
-                if len(day_performance) > 0:
-                    analysis['best_day'] = day_performance.idxmax()
-    
-    if 'type' in column_mapping:
-        type_col = column_mapping['type']
-        if 'impressions' in column_mapping:
-            type_performance = df.groupby(type_col)[column_mapping['impressions']].mean()
-            if len(type_performance) > 0:
-                analysis['best_content_type'] = type_performance.idxmax()
-    
-    if 'impressions' in column_mapping and 'title' in column_mapping:
-        top_df = df.nlargest(5, column_mapping['impressions'])
-        for _, row in top_df.iterrows():
-            title = str(row[column_mapping['title']])[:100] if pd.notna(row[column_mapping['title']]) else 'Untitled'
-            analysis['top_posts'].append({
-                'title': title,
-                'impressions': int(row[column_mapping['impressions']]),
-                'reactions': int(row[column_mapping.get('reactions', column_mapping['impressions'])]) if 'reactions' in column_mapping else 0
-            })
-    
-    charts = generate_analytics_charts(df, column_mapping, user_id)
-    
-    return analysis, charts
+@app.route('/delete-account', methods=['POST'])
+@login_required
+def delete_account():
+    data = request.get_json()
+    password = data.get('password', '')
+    if not current_user.check_password(password):
+        return jsonify({'success': False, 'message': 'Incorrect password. Please try again.'})
+    user = User.query.get(current_user.id)
+    logout_user()
+    db.session.delete(user)
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'Account deleted successfully.'})
 
 
-def generate_analytics_charts(df, column_mapping, user_id):
-    charts = []
-    timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
-    
-    plt.style.use('seaborn-v0_8-whitegrid')
-    
-    if 'impressions' in column_mapping and 'date' in column_mapping:
-        try:
-            fig, ax = plt.subplots(figsize=(10, 5))
-            date_col = column_mapping['date']
-            imp_col = column_mapping['impressions']
-            
-            df_sorted = df.sort_values(date_col)
-            ax.plot(df_sorted[date_col], df_sorted[imp_col], marker='o', linewidth=2, markersize=4, color='#0077B5')
-            ax.fill_between(df_sorted[date_col], df_sorted[imp_col], alpha=0.3, color='#0077B5')
-            ax.set_xlabel('Date', fontsize=12)
-            ax.set_ylabel('Impressions', fontsize=12)
-            ax.set_title('Impression Trends Over Time', fontsize=14, fontweight='bold')
-            plt.xticks(rotation=45)
-            plt.tight_layout()
-            
-            chart_path = f'static/charts/impressions_{user_id}_{timestamp}.png'
-            plt.savefig(chart_path, dpi=100, bbox_inches='tight')
-            plt.close()
-            charts.append({'name': 'Impression Trends', 'path': chart_path})
-        except Exception as e:
-            print(f"Error creating impression chart: {e}")
-    
-    if 'day_of_week' in df.columns and 'impressions' in column_mapping:
-        try:
-            fig, ax = plt.subplots(figsize=(10, 5))
-            day_order = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-            day_performance = df.groupby('day_of_week')[column_mapping['impressions']].mean().reindex(day_order)
-            
-            colors = ['#0077B5' if v == day_performance.max() else '#86C5E5' for v in day_performance.values]
-            bars = ax.bar(day_performance.index, day_performance.values, color=colors)
-            ax.set_xlabel('Day of Week', fontsize=12)
-            ax.set_ylabel('Average Impressions', fontsize=12)
-            ax.set_title('Performance by Day of Week', fontsize=14, fontweight='bold')
-            plt.xticks(rotation=45)
-            plt.tight_layout()
-            
-            chart_path = f'static/charts/day_performance_{user_id}_{timestamp}.png'
-            plt.savefig(chart_path, dpi=100, bbox_inches='tight')
-            plt.close()
-            charts.append({'name': 'Day of Week Performance', 'path': chart_path})
-        except Exception as e:
-            print(f"Error creating day chart: {e}")
-    
-    engagement_data = []
-    engagement_labels = []
-    if 'reactions' in column_mapping:
-        engagement_data.append(df[column_mapping['reactions']].sum())
-        engagement_labels.append('Reactions')
-    if 'comments' in column_mapping:
-        engagement_data.append(df[column_mapping['comments']].sum())
-        engagement_labels.append('Comments')
-    if 'shares' in column_mapping:
-        engagement_data.append(df[column_mapping['shares']].sum())
-        engagement_labels.append('Shares')
-    
-    if engagement_data:
-        try:
-            fig, ax = plt.subplots(figsize=(8, 8))
-            colors = ['#0077B5', '#00A0DC', '#86C5E5']
-            explode = [0.05] * len(engagement_data)
-            ax.pie(engagement_data, labels=engagement_labels, autopct='%1.1f%%', 
-                   colors=colors[:len(engagement_data)], explode=explode, shadow=True)
-            ax.set_title('Engagement Distribution', fontsize=14, fontweight='bold')
-            plt.tight_layout()
-            
-            chart_path = f'static/charts/engagement_{user_id}_{timestamp}.png'
-            plt.savefig(chart_path, dpi=100, bbox_inches='tight')
-            plt.close()
-            charts.append({'name': 'Engagement Distribution', 'path': chart_path})
-        except Exception as e:
-            print(f"Error creating engagement chart: {e}")
-    
-    if 'type' in column_mapping and 'impressions' in column_mapping:
-        try:
-            fig, ax = plt.subplots(figsize=(10, 5))
-            type_col = column_mapping['type']
-            type_performance = df.groupby(type_col)[column_mapping['impressions']].mean().sort_values(ascending=True)
-            
-            colors = ['#0077B5' if v == type_performance.max() else '#86C5E5' for v in type_performance.values]
-            ax.barh(type_performance.index, type_performance.values, color=colors)
-            ax.set_xlabel('Average Impressions', fontsize=12)
-            ax.set_ylabel('Content Type', fontsize=12)
-            ax.set_title('Performance by Content Type', fontsize=14, fontweight='bold')
-            plt.tight_layout()
-            
-            chart_path = f'static/charts/content_type_{user_id}_{timestamp}.png'
-            plt.savefig(chart_path, dpi=100, bbox_inches='tight')
-            plt.close()
-            charts.append({'name': 'Content Type Performance', 'path': chart_path})
-        except Exception as e:
-            print(f"Error creating content type chart: {e}")
-    
-    if 'date' in column_mapping:
-        try:
-            fig, ax = plt.subplots(figsize=(10, 5))
-            date_col = column_mapping['date']
-            df['month'] = df[date_col].dt.to_period('M')
-            monthly_posts = df.groupby('month').size()
-            
-            ax.bar(monthly_posts.index.astype(str), monthly_posts.values, color='#0077B5')
-            ax.set_xlabel('Month', fontsize=12)
-            ax.set_ylabel('Number of Posts', fontsize=12)
-            ax.set_title('Posting Frequency by Month', fontsize=14, fontweight='bold')
-            plt.xticks(rotation=45)
-            plt.tight_layout()
-            
-            chart_path = f'static/charts/frequency_{user_id}_{timestamp}.png'
-            plt.savefig(chart_path, dpi=100, bbox_inches='tight')
-            plt.close()
-            charts.append({'name': 'Posting Frequency', 'path': chart_path})
-        except Exception as e:
-            print(f"Error creating frequency chart: {e}")
-    
-    return charts
-
+@app.route('/submit-feedback', methods=['POST'])
+@login_required
+def submit_feedback():
+    data     = request.get_json()
+    category = data.get('category', 'General')
+    rating   = data.get('rating', 'N/A')
+    message  = data.get('message', '').strip()
+    if not message:
+        return jsonify({'success': False, 'message': 'Please write your feedback before submitting.'})
+    try:
+        msg = Message(
+            subject=f"[Creator Tales Feedback] {category} · {rating}⭐",
+            recipients=['creatortales1505@gmail.com'],
+            html=f"""
+            <div style="font-family:Inter,sans-serif;max-width:600px;margin:auto;
+                        padding:32px;background:#f8f9fa;border-radius:12px;">
+              <h2 style="color:#0077B5;">New Feedback Received</h2>
+              <table style="width:100%;border-collapse:collapse;margin:16px 0;
+                            background:#fff;border-radius:8px;overflow:hidden;">
+                <tr style="background:#e8f4fd;">
+                  <td style="padding:12px 16px;font-weight:600;color:#0077B5;width:120px;">From</td>
+                  <td style="padding:12px 16px;color:#333;">{current_user.name} &lt;{current_user.email}&gt;</td>
+                </tr>
+                <tr>
+                  <td style="padding:12px 16px;font-weight:600;color:#555;">Category</td>
+                  <td style="padding:12px 16px;color:#333;">{category}</td>
+                </tr>
+                <tr style="background:#e8f4fd;">
+                  <td style="padding:12px 16px;font-weight:600;color:#555;">Rating</td>
+                  <td style="padding:12px 16px;color:#333;">{rating}/5 ⭐</td>
+                </tr>
+              </table>
+              <div style="background:#fff;padding:20px;border-radius:8px;
+                          border-left:4px solid #0077B5;margin-top:8px;">
+                <p style="color:#333;line-height:1.7;margin:0;">{message}</p>
+              </div>
+              <p style="color:#bbb;font-size:12px;margin-top:20px;">
+                Creator Tales · {datetime.utcnow().strftime('%d %b %Y, %H:%M UTC')}
+              </p>
+            </div>"""
+        )
+        mail.send(msg)
+        return jsonify({'success': True, 'message': 'Thank you for your feedback! 🙏'})
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
 
 with app.app_context():
     db.create_all()
 
+from email_scheduler import init_scheduler
+scheduler = init_scheduler(app, db, mail, SmartCalendar, ScheduledPost, User)
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)

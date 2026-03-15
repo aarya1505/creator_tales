@@ -1,0 +1,292 @@
+{% extends 'base.html' %}
+
+{% block title %}Smart Content Calendar{% endblock %}
+
+{% block content %}
+<style>
+.tool-layout.wide {
+    grid-template-columns: 1fr !important;
+}
+
+.tool-result-section.full-width {
+    grid-column: 1 / -1;
+    max-width: 100%;
+}
+
+.result-section {
+    margin-bottom: 40px;
+    background: var(--white);
+    padding: 25px;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+}
+
+.result-section h3 {
+    font-size: 1.3rem;
+    margin-bottom: 20px;
+    color: var(--primary-color);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.calendar-result {
+    display: block !important;
+    width: 100%;
+}
+</style>
+
+<div class="tool-container">
+    <div class="tool-header">
+        <h1><i class="fas fa-calendar-check"></i> Smart Content Calendar</h1>
+        <p>AI-powered LinkedIn posting schedule with email reminders and recovery system</p>
+    </div>
+
+    <div class="tool-layout{% if result %} wide{% endif %}">
+        {% if not result %}
+        <div class="tool-form-section">
+            <h2><i class="fas fa-user-cog"></i> Your Profile</h2>
+            <form method="POST" class="tool-form" id="smartCalendarForm">
+                <div class="form-group">
+                    <label for="name">Your Name</label>
+                    <input type="text" id="name" name="name" value="{{ current_user.name }}" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="goal">Primary Goal</label>
+                    <select id="goal" name="goal" required>
+                        <option value="">Select your goal</option>
+                        <option value="job search">Job Search - Looking for opportunities</option>
+                        <option value="personal brand">Personal Brand - Building thought leadership</option>
+                        <option value="startup">Startup - Growing business presence</option>
+                        <option value="thought leadership">Thought Leadership - Industry expert</option>
+                        <option value="networking">Networking - Expand connections</option>
+                        <option value="freelancing">Freelancing - Attract clients</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="industry">Industry/Niche</label>
+                    <input type="text" id="industry" name="industry" placeholder="e.g., Software Development, Marketing, Finance" required>
+                    <span class="form-hint">What field do you work in?</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="experience_level">Experience Level</label>
+                    <select id="experience_level" name="experience_level" required>
+                        <option value="">Select experience level</option>
+                        <option value="entry">Entry Level (0-2 years)</option>
+                        <option value="mid">Mid Level (3-5 years)</option>
+                        <option value="senior">Senior (6-10 years)</option>
+                        <option value="expert">Expert (10+ years)</option>
+                        <option value="executive">Executive/Leadership</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="tone">Preferred Tone</label>
+                    <select id="tone" name="tone" required>
+                        <option value="professional">Professional</option>
+                        <option value="casual">Casual & Friendly</option>
+                        <option value="inspirational">Inspirational</option>
+                        <option value="educational">Educational</option>
+                        <option value="conversational">Conversational</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="posts_per_week">Posts Per Week</label>
+                        <select id="posts_per_week" name="posts_per_week" required>
+                            <option value="3">3 posts/week</option>
+                            <option value="5">5 posts/week (Daily)</option>
+                            <option value="2">2 posts/week</option>
+                            <option value="4">4 posts/week</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="duration">Duration</label>
+                        <select id="duration" name="duration" required>
+                            <option value="weekly">Weekly Plan</option>
+                            <option value="monthly">Monthly Plan</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">
+                    <i class="fas fa-magic"></i> Generate Smart Calendar
+                </button>
+            </form>
+        </div>
+        {% endif %}
+
+        {% if result %}
+        <div class="tool-result-section full-width">
+            <div class="result-header">
+                <h2><i class="fas fa-calendar-alt"></i> Your Smart Calendar</h2>
+                <div class="result-actions">
+                    <button onclick="saveSmartCalendar()" class="btn btn-primary btn-sm">
+                        <i class="fas fa-save"></i> Save Calendar
+                    </button>
+                    <button onclick="downloadCalendar()" class="btn btn-outline btn-sm">
+                        <i class="fas fa-download"></i> Download
+                    </button>
+                </div>
+            </div>
+
+            {% if result.get('error') %}
+            <div class="error-message">
+                <i class="fas fa-exclamation-triangle"></i>
+                <div>
+                    <strong>Error</strong>
+                    <p>{{ result.error }}</p>
+                </div>
+            </div>
+            {% else %}
+            <div class="calendar-result" id="calendarResult">
+                <!-- Calendar Posts -->
+                <div class="result-section">
+                    <h3><i class="fas fa-list"></i> Posting Schedule ({{ result.calendar|length }} posts)</h3>
+                    <div class="calendar-weeks">
+                        {% for post in result.calendar %}
+                        <div class="day-card">
+                            <div class="day-header">
+                                <div>
+                                    <div class="day-name">{{ post.day }}</div>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);">{{ post.date }} at {{ post.time }}</div>
+                                </div>
+                                <span class="post-type-badge">{{ post.post_type }}</span>
+                            </div>
+                            <h4>{{ post.topic }}</h4>
+                            <p class="hook-preview">{{ post.idea }}</p>
+                            <div class="engagement-tip">
+                                <i class="fas fa-lightbulb"></i> Post at {{ post.time }} for optimal engagement
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="result-section">
+                    <h3><i class="fas fa-envelope"></i> Email Templates</h3>
+                    
+                    <div class="content-box" style="margin-bottom: 20px;">
+                        <h4><i class="fas fa-bell"></i> Scheduled Reminder Email</h4>
+                        <p><strong>Subject:</strong> {{ result.email_templates.scheduled_reminder.subject }}</p>
+                        <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-color);">
+                            {{ result.email_templates.scheduled_reminder.body }}
+                        </div>
+                    </div>
+
+                    <div class="content-box">
+                        <h4><i class="fas fa-exclamation-circle"></i> Missed Post Alert Email</h4>
+                        <p><strong>Subject:</strong> {{ result.email_templates.missed_post_alert.subject }}</p>
+                        <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-color);">
+                            {{ result.email_templates.missed_post_alert.body }}
+                        </div>
+                    </div>
+                </div>
+                <div class="result-section">
+                    <h3><i class="fas fa-first-aid"></i> Recovery Post Template</h3>
+                    <div class="content-box full-post-box">
+                        <p style="color: var(--text-muted); margin-bottom: 15px;">
+                            <i class="fas fa-info-circle"></i> Use this template if you miss a scheduled post
+                        </p>
+                        <div style="white-space: pre-wrap; line-height: 1.8;">{{ result.missed_post_recovery.quick_post }}</div>
+                    </div>
+                    <button onclick="copyRecoveryPostContent()" class="btn btn-outline btn-sm" style="margin-top: 10px;" id="copyRecoveryBtn">
+                        <i class="fas fa-copy"></i> Copy Recovery Post
+                    </button>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+    {% if saved_calendars %}
+    <div style="margin-top: 60px;">
+        <h2 style="margin-bottom: 25px;"><i class="fas fa-archive"></i> Your Saved Calendars</h2>
+        <div class="drafts-grid">
+            {% for calendar in saved_calendars %}
+            <div class="draft-card">
+                <div class="draft-card-header">
+                    <div class="category-badge post">{{ calendar.duration }}</div>
+                    <div class="draft-actions">
+                        <a href="{{ url_for('view_smart_calendar', calendar_id=calendar.id) }}" class="action-btn edit-btn">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                        <button onclick="deleteCalendar('{{ calendar.id }}')" class="action-btn delete-btn">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+                <h3 class="draft-title">{{ calendar.title }}</h3>
+                <div class="draft-preview">
+                    <strong>Goal:</strong> {{ calendar.goal }}<br>
+                    <strong>Industry:</strong> {{ calendar.industry }}<br>
+                    <strong>Frequency:</strong> {{ calendar.posts_per_week }} posts/week
+                </div>
+                <div class="draft-date">
+                    <i class="fas fa-clock"></i> Created {{ calendar.created_at.strftime('%b %d, %Y') }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script src="{{ url_for('static', filename='js/smart_calendar.js') }}"></script>
+
+{% if result %}
+<script id="calendar-data" type="application/json">
+{{ result|tojson|safe }}
+</script>
+{% endif %}
+
+{% if request.form %}
+<script id="form-data" type="application/json">
+{
+    "goal": {{ request.form.get('goal', '')|tojson }},
+    "industry": {{ request.form.get('industry', '')|tojson }},
+    "experience_level": {{ request.form.get('experience_level', '')|tojson }},
+    "tone": {{ request.form.get('tone', '')|tojson }},
+    "posts_per_week": {{ request.form.get('posts_per_week', 3)|tojson }},
+    "duration": {{ request.form.get('duration', '')|tojson }}
+}
+</script>
+{% endif %}
+
+<script>
+let calendarData = {};
+let recoveryPostText = '';
+let formData = {};
+
+const calendarDataElement = document.getElementById('calendar-data');
+if (calendarDataElement) {
+    try {
+        calendarData = JSON.parse(calendarDataElement.textContent);
+        if (calendarData.missed_post_recovery && calendarData.missed_post_recovery.quick_post) {
+            recoveryPostText = calendarData.missed_post_recovery.quick_post;
+        }
+    } catch (e) {
+        console.error('Error parsing calendar data:', e);
+    }
+}
+
+const formDataElement = document.getElementById('form-data');
+if (formDataElement) {
+    try {
+        formData = JSON.parse(formDataElement.textContent);
+    } catch (e) {
+        console.error('Error parsing form data:', e);
+    }
+}
+
+function copyRecoveryPostContent() {
+    if (recoveryPostText) {
+        copyToClipboard(recoveryPostText);
+    }
+}
+</script>
+{% endblock %}

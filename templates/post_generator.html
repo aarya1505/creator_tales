@@ -156,12 +156,66 @@ function saveDraft() {
     });
 }
 
-function showNotification(message, type) {
+function showNotification(message, type = 'success') {
+    // Remove existing notification if any
+    const existing = document.querySelector('.notification');
+    if (existing) existing.remove();
+
     const notification = document.createElement('div');
     notification.className = `notification notification-${type}`;
     notification.innerHTML = `<span>${message}</span>`;
     document.body.appendChild(notification);
-    setTimeout(() => notification.remove(), 3000);
+    
+    setTimeout(() => {
+        notification.style.animation = 'slideOut 0.3s ease';
+        setTimeout(() => notification.remove(), 300);
+    }, 3000);
 }
+
+// Prefill functionality from calendar
+document.addEventListener('DOMContentLoaded', function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const shouldPrefill = urlParams.get('prefill') === 'true';
+    
+    if (shouldPrefill) {
+        const prefillData = sessionStorage.getItem('prefillPostData');
+        if (prefillData) {
+            try {
+                const data = JSON.parse(prefillData);
+                
+                // Fill the form fields
+                if (data.topic) {
+                    const topicField = document.getElementById('topic');
+                    if (topicField) {
+                        topicField.value = data.topic;
+                        if (data.idea) {
+                            topicField.value += ' - ' + data.idea;
+                        }
+                    }
+                }
+                
+                if (data.niche) {
+                    const nicheField = document.getElementById('niche');
+                    if (nicheField) {
+                        nicheField.value = data.niche;
+                    }
+                }
+                
+                // Show notification
+                showNotification('✅ Post details loaded from calendar! Select your tone and generate.', 'success');
+                
+                // Clear the session storage
+                sessionStorage.removeItem('prefillPostData');
+                
+                // Scroll to top
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                
+            } catch (e) {
+                console.error('Error parsing prefill data:', e);
+            }
+        }
+    }
+});
 </script>
+
 {% endblock %}

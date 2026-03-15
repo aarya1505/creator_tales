@@ -1,0 +1,287 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ calendar.title }}{% endblock %}
+
+{% block content %}
+<div class="tool-container">
+    <div class="tool-header">
+        <h1><i class="fas fa-calendar-check"></i> {{ calendar.title }}</h1>
+        <p>Created on {{ calendar.created_at.strftime('%B %d, %Y') }}</p>
+    </div>
+
+    <div class="content-box" style="margin-bottom: 30px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+            <div>
+                <strong><i class="fas fa-bullseye"></i> Goal:</strong>
+                <p>{{ calendar.goal }}</p>
+            </div>
+            <div>
+                <strong><i class="fas fa-industry"></i> Industry:</strong>
+                <p>{{ calendar.industry }}</p>
+            </div>
+            <div>
+                <strong><i class="fas fa-chart-line"></i> Experience:</strong>
+                <p>{{ calendar.experience_level }}</p>
+            </div>
+            <div>
+                <strong><i class="fas fa-calendar-week"></i> Frequency:</strong>
+                <p>{{ calendar.posts_per_week }} posts/week</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="result-section" style="margin-bottom: 30px;">
+        <h2><i class="fas fa-tasks"></i> Post Tracker</h2>
+        <div class="calendar-weeks">
+            {% for post in scheduled_posts %}
+            <div class="day-card post-tracker-card" data-post-id="{{ post.id }}">
+                <div class="day-header">
+                    <div>
+                        <div class="day-name">{{ post.post_date.strftime('%A') }}</div>
+                        <div style="font-size: 0.8rem; color: var(--text-muted);">
+                            {{ post.post_date.strftime('%B %d, %Y') }} at {{ post.post_time }}
+                        </div>
+                    </div>
+                    <span class="post-type-badge">{{ post.post_type }}</span>
+                </div>
+                <h4>{{ post.topic }}</h4>
+                <p class="hook-preview">{{ post.idea }}</p>
+                
+                <div style="margin-top: 15px;">
+                    <span class="status-badge status-{{ post.status }}" id="status-{{ post.id }}">
+                        {% if post.status == 'completed' %}
+                            <i class="fas fa-check-circle"></i> Posted
+                        {% elif post.status == 'missed' %}
+                            <i class="fas fa-exclamation-circle"></i> Missed
+                        {% elif post.status == 'recovered' %}
+                            <i class="fas fa-redo"></i> Recovered
+                        {% else %}
+                            <i class="fas fa-clock"></i> Pending
+                        {% endif %}
+                    </span>
+                </div>
+
+                <div style="display: flex; gap: 10px; margin-top: 15px; flex-wrap: wrap;">
+                    {% if post.status in ['pending', 'missed'] %}
+                    <button onclick="markAsPosted('{{ post.id }}')" class="btn btn-primary btn-sm">
+                        <i class="fas fa-check"></i> Mark as Posted
+                    </button>
+                    {% endif %}
+                    
+                    {% if post.status == 'missed' %}
+                    <button onclick="generateRecoveryPost('{{ post.id }}')" class="btn btn-outline btn-sm">
+                        <i class="fas fa-first-aid"></i> Recovery Post
+                    </button>
+                    {% endif %}
+                    
+                    <button onclick="convertToPost('{{ post.id }}')" class="btn btn-outline btn-sm" style="border-color: var(--primary-color); color: var(--primary-color);">
+                        <i class="fas fa-pen"></i> Create Post
+                    </button>
+                    
+                    {% if post.post_type in ['Carousel', 'Educational / Tips', 'Educational'] %}
+                    <button onclick="convertToCarousel('{{ post.id }}')" class="btn btn-outline btn-sm" style="border-color: var(--accent-color); color: var(--accent-color);">
+                        <i class="fas fa-images"></i> Create Carousel
+                    </button>
+                    {% endif %}
+                </div>
+
+                {% if post.completed_at %}
+                <div style="margin-top: 10px; font-size: 0.8rem; color: var(--text-muted);">
+                    <i class="fas fa-check"></i> Completed on {{ post.completed_at.strftime('%b %d, %Y at %I:%M %p') }}
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="result-section" style="margin-bottom: 30px;">
+        <h2><i class="fas fa-envelope"></i> Email Reminder Templates</h2>
+        
+        <div class="content-box" style="margin-bottom: 20px;">
+            <h4><i class="fas fa-bell"></i> Scheduled Reminder</h4>
+            <p><strong>Subject:</strong> {{ email_templates.scheduled_reminder.subject }}</p>
+            <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-color); white-space: pre-wrap;">{{ email_templates.scheduled_reminder.body }}</div>
+            <button onclick="copyEmailContent('scheduled_reminder')" class="btn btn-outline btn-sm" style="margin-top: 10px;">
+                <i class="fas fa-copy"></i> Copy Email
+            </button>
+        </div>
+
+        <div class="content-box">
+            <h4><i class="fas fa-exclamation-circle"></i> Missed Post Alert</h4>
+            <p><strong>Subject:</strong> {{ email_templates.missed_post_alert.subject }}</p>
+            <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-color); white-space: pre-wrap;">{{ email_templates.missed_post_alert.body }}</div>
+            <button onclick="copyEmailContent('missed_post_alert')" class="btn btn-outline btn-sm" style="margin-top: 10px;">
+                <i class="fas fa-copy"></i> Copy Email
+            </button>
+        </div>
+    </div>
+
+    <div class="result-section">
+        <h2><i class="fas fa-first-aid"></i> Recovery Post Template</h2>
+        <div class="content-box full-post-box">
+            <p style="color: var(--text-muted); margin-bottom: 15px;">
+                <i class="fas fa-info-circle"></i> Use this template when you miss a scheduled post
+            </p>
+            <div style="white-space: pre-wrap; line-height: 1.8;">{{ recovery_data.quick_post }}</div>
+        </div>
+        <button onclick="copyRecoveryContent()" class="btn btn-outline btn-sm" style="margin-top: 10px;">
+            <i class="fas fa-copy"></i> Copy Recovery Post
+        </button>
+    </div>
+
+    <div style="margin-top: 40px; text-align: center;">
+        <a href="{{ url_for('smart_calendar') }}" class="btn btn-outline">
+            <i class="fas fa-arrow-left"></i> Back to Smart Calendar
+        </a>
+    </div>
+</div>
+
+<div id="recoveryModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
+    <div style="background: white; padding: 30px; border-radius: 12px; max-width: 600px; width: 90%;">
+        <h3><i class="fas fa-first-aid"></i> Recovery Post</h3>
+        <div id="recoveryPostContent" class="content-box" style="margin: 20px 0; white-space: pre-wrap;"></div>
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+            <button onclick="closeRecoveryModal()" class="btn btn-outline">Close</button>
+            <button onclick="copyRecoveryPost()" class="btn btn-primary">
+                <i class="fas fa-copy"></i> Copy Post
+            </button>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/smart_calendar.js') }}"></script>
+
+<script id="email-templates" type="application/json">
+{{ email_templates|tojson|safe }}
+</script>
+
+<script id="recovery-data" type="application/json">
+{{ recovery_data|tojson|safe }}
+</script>
+
+<script>
+let emailTemplates = {};
+let recoveryData = {};
+
+const emailTemplatesElement = document.getElementById('email-templates');
+if (emailTemplatesElement) {
+    try {
+        emailTemplates = JSON.parse(emailTemplatesElement.textContent);
+    } catch (e) {
+        console.error('Error parsing email templates:', e);
+    }
+}
+
+const recoveryDataElement = document.getElementById('recovery-data');
+if (recoveryDataElement) {
+    try {
+        recoveryData = JSON.parse(recoveryDataElement.textContent);
+    } catch (e) {
+        console.error('Error parsing recovery data:', e);
+    }
+}
+
+function copyEmailContent(templateType) {
+    if (emailTemplates && emailTemplates[templateType] && emailTemplates[templateType].body) {
+        copyToClipboard(emailTemplates[templateType].body);
+    }
+}
+
+function copyRecoveryContent() {
+    if (recoveryData && recoveryData.quick_post) {
+        copyToClipboard(recoveryData.quick_post);
+    }
+}
+
+function convertToPost(postId) {
+    const postCard = document.querySelector(`[data-post-id="${postId}"]`);
+    if (!postCard) {
+        showNotification('Post not found', 'error');
+        return;
+    }
+
+    const topic = postCard.querySelector('h4').textContent;
+    const idea = postCard.querySelector('.hook-preview').textContent;
+    const postType = postCard.querySelector('.post-type-badge').textContent;
+    
+    const formData = {
+        topic: topic,
+        idea: idea,
+        niche: '{{ calendar.industry }}',
+        post_type: postType
+    };
+    
+    sessionStorage.setItem('prefillPostData', JSON.stringify(formData));
+    
+    window.location.href = '/post-generator?prefill=true';
+}
+
+function convertToCarousel(postId) {
+
+    const postCard = document.querySelector(`[data-post-id="${postId}"]`);
+    if (!postCard) {
+        showNotification('Post not found', 'error');
+        return;
+    }
+    
+    const topic = postCard.querySelector('h4').textContent;
+    const idea = postCard.querySelector('.hook-preview').textContent;
+    
+    const formData = {
+        topic: topic,
+        idea: idea,
+        niche: '{{ calendar.industry }}'
+    };
+    
+    sessionStorage.setItem('prefillCarouselData', JSON.stringify(formData));
+    
+    window.location.href = '/carousel-generator?prefill=true';
+}
+</script>
+
+<style>
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.status-pending {
+    background: #fff3e0;
+    color: #f57c00;
+}
+
+.status-completed {
+    background: #e8f5e9;
+    color: #388e3c;
+}
+
+.status-missed {
+    background: #ffebee;
+    color: #c62828;
+}
+
+.status-recovered {
+    background: #e3f2fd;
+    color: #1976d2;
+}
+
+.post-tracker-card {
+    border-left: 4px solid var(--primary-color);
+}
+
+.post-tracker-card.completed {
+    border-left-color: var(--success-color);
+    opacity: 0.7;
+}
+
+.post-tracker-card.missed {
+    border-left-color: var(--error-color);
+}
+</style>
+{% endblock %}

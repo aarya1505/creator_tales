@@ -5,8 +5,8 @@
 {% block content %}
 <div class="tool-container">
     <div class="tool-header">
-        <h1><i class="fas fa-images"></i> Carousel Slide Generator</h1>
-        <p>Create structured 5-slide LinkedIn carousels that educate and engage</p>
+        <h1><i class="fas fa-images"></i> Carousel Generator</h1>
+        <p>Create engaging LinkedIn carousels with 2-10 slides tailored to your topic</p>
     </div>
 
     <div class="tool-layout">
@@ -14,25 +14,57 @@
             <form method="POST" class="tool-form">
                 <div class="form-group">
                     <label for="topic">Carousel Topic</label>
-                    <input type="text" id="topic" name="topic" placeholder="e.g., 5 Productivity Hacks for Remote Workers" required>
+                    <input type="text" id="topic" name="topic" 
+                           placeholder="e.g., 5 Productivity Hacks for Remote Workers" required>
                     <span class="form-hint">What knowledge do you want to share?</span>
                 </div>
 
                 <div class="form-group">
                     <label for="niche">Your Niche/Industry</label>
-                    <input type="text" id="niche" name="niche" placeholder="e.g., Tech, Marketing, HR, Entrepreneurship">
+                    <input type="text" id="niche" name="niche" 
+                           placeholder="e.g., Tech, Marketing, HR, Entrepreneurship">
                     <span class="form-hint">Helps tailor the content to your audience</span>
                 </div>
 
-                <div class="carousel-structure-info">
-                    <h4>Carousel Structure:</h4>
-                    <ol>
-                        <li><strong>Hook</strong> - Grab attention</li>
-                        <li><strong>Problem</strong> - Address pain point</li>
-                        <li><strong>Insight</strong> - Share key learning</li>
-                        <li><strong>Solution</strong> - Provide the answer</li>
-                        <li><strong>CTA</strong> - Call to action</li>
-                    </ol>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="num_slides">Number of Slides</label>
+                        <select id="num_slides" name="num_slides" class="form-select">
+                            <option value="2">2 slides (Quick Tip)</option>
+                            <option value="3">3 slides (Before/After/Result)</option>
+                            <option value="4">4 slides (Problem/Solution)</option>
+                            <option value="5" selected>5 slides (Full Story)</option>
+                            <option value="6">6 slides (Step-by-Step)</option>
+                            <option value="7">7 slides (Weekly Tips)</option>
+                            <option value="8">8 slides (Comprehensive)</option>
+                            <option value="9">9 slides (Deep Dive)</option>
+                            <option value="10">10 slides (Ultimate Guide)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="style">Carousel Style</label>
+                        <select id="style" name="style" class="form-select">
+                            <option value="educational">Educational (Teach)</option>
+                            <option value="storytelling">Storytelling (Inspire)</option>
+                            <option value="listicle">Listicle (Quick Tips)</option>
+                            <option value="case_study">Case Study (Real Example)</option>
+                            <option value="comparison">Comparison (A vs B)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="carousel-structure-preview" id="structurePreview">
+                    <h4>📋 Expected Structure:</h4>
+                    <div id="structureContent">
+                        <ol>
+                            <li><strong>Hook</strong> – Grab attention</li>
+                            <li><strong>Context</strong> – Set the scene</li>
+                            <li><strong>Core Content</strong> – Main insights</li>
+                            <li><strong>Takeaway</strong> – Key learning</li>
+                            <li><strong>CTA</strong> – Call to action</li>
+                        </ol>
+                    </div>
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-block">
@@ -49,6 +81,9 @@
                     <button class="btn btn-primary btn-sm" onclick="saveDraft()">
                         <i class="fas fa-save"></i> Save Draft
                     </button>
+                    <button class="btn btn-outline btn-sm" onclick="downloadCarousel()">
+                        <i class="fas fa-download"></i> Download
+                    </button>
                 </div>
             </div>
 
@@ -60,18 +95,30 @@
             {% else %}
             <div class="result-card">
                 {% if result.slides %}
+                <div class="carousel-controls">
+                    <span class="carousel-count">
+                        <i class="fas fa-layer-group"></i> 
+                        {{ result.slides|length }} slides total
+                    </span>
+                </div>
+
                 <div class="carousel-preview">
                     {% for slide in result.slides %}
                     <div class="carousel-slide">
                         <div class="slide-header">
-                            <span class="slide-number">{{ slide.slide_number }}</span>
-                            <span class="slide-type">{{ slide.type }}</span>
+                            <span class="slide-number">Slide {{ loop.index }}</span>
+                            <span class="slide-type">{{ slide.type if slide.type else 'Content' }}</span>
                         </div>
                         <h4 class="slide-headline">{{ slide.headline }}</h4>
                         <p class="slide-content">{{ slide.content }}</p>
                         {% if slide.design_tip %}
                         <div class="slide-tip">
-                            <i class="fas fa-palette"></i> {{ slide.design_tip }}
+                            <i class="fas fa-palette"></i> <strong>Design:</strong> {{ slide.design_tip }}
+                        </div>
+                        {% endif %}
+                        {% if slide.visual_suggestion %}
+                        <div class="slide-visual">
+                            <i class="fas fa-image"></i> <strong>Visual:</strong> {{ slide.visual_suggestion }}
                         </div>
                         {% endif %}
                     </div>
@@ -83,9 +130,20 @@
                 <div class="result-section">
                     <h3><i class="fab fa-linkedin"></i> Suggested Caption</h3>
                     <div class="content-box" id="carousel-caption">{{ result.caption }}</div>
-                    <button class="btn btn-outline btn-sm" onclick="copyToClipboard('carousel-caption')" style="margin-top: 10px;">
+                    <button class="btn btn-outline btn-sm" onclick="copyToClipboard('carousel-caption')">
                         <i class="fas fa-copy"></i> Copy Caption
                     </button>
+                </div>
+                {% endif %}
+
+                {% if result.hashtags %}
+                <div class="result-section">
+                    <h3><i class="fas fa-hashtag"></i> Suggested Hashtags</h3>
+                    <div class="hashtags-box">
+                        {% for tag in result.hashtags %}
+                        <span class="hashtag" onclick="copyHashtag(this)">{{ tag }}</span>
+                        {% endfor %}
+                    </div>
                 </div>
                 {% endif %}
             </div>
@@ -96,6 +154,31 @@
 </div>
 
 <script>
+// Dynamic structure preview based on slide count
+const structureTemplates = {
+    2: ['Hook', 'CTA'],
+    3: ['Hook', 'Core Point', 'CTA'],
+    4: ['Hook', 'Problem', 'Solution', 'CTA'],
+    5: ['Hook', 'Context', 'Core Content', 'Takeaway', 'CTA'],
+    6: ['Hook', 'Step 1', 'Step 2', 'Step 3', 'Step 4', 'CTA'],
+    7: ['Hook', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'CTA'],
+    8: ['Hook', 'Point 1', 'Point 2', 'Point 3', 'Point 4', 'Point 5', 'Summary', 'CTA'],
+    9: ['Hook', 'Context', 'Point 1', 'Point 2', 'Point 3', 'Point 4', 'Point 5', 'Summary', 'CTA'],
+    10: ['Hook', 'Intro', 'Point 1', 'Point 2', 'Point 3', 'Point 4', 'Point 5', 'Point 6', 'Summary', 'CTA']
+};
+
+document.getElementById('num_slides')?.addEventListener('change', function(e) {
+    const count = parseInt(e.target.value);
+    const structure = structureTemplates[count] || [];
+    const content = document.getElementById('structureContent');
+    
+    if (structure.length > 0) {
+        content.innerHTML = '<ol>' + structure.map((item, idx) => 
+            `<li><strong>${item}</strong>${idx === 0 ? ' – Grab attention' : idx === structure.length - 1 ? ' – Call to action' : ''}</li>`
+        ).join('') + '</ol>';
+    }
+});
+
 function copyToClipboard(elementId) {
     const element = document.getElementById(elementId);
     const text = element.innerText;
@@ -104,13 +187,69 @@ function copyToClipboard(elementId) {
     });
 }
 
+function copyHashtag(element) {
+    const text = element.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+        element.style.background = '#28a745';
+        element.style.color = 'white';
+        setTimeout(() => {
+            element.style.background = '';
+            element.style.color = '';
+        }, 500);
+    });
+}
+
+function downloadCarousel() {
+    const slides = document.querySelectorAll('.carousel-slide');
+    let content = '{{ result.title if result else "Carousel" }}\n';
+    content += '='.repeat(60) + '\n\n';
+    
+    slides.forEach((slide) => {
+        const number = slide.querySelector('.slide-number').innerText;
+        const type = slide.querySelector('.slide-type').innerText;
+        const headline = slide.querySelector('.slide-headline').innerText;
+        const slideContent = slide.querySelector('.slide-content').innerText;
+        
+        content += `${number}\n`;
+        content += `Type: ${type}\n`;
+        content += `${headline}\n\n`;
+        content += `${slideContent}\n`;
+        content += '-'.repeat(60) + '\n\n';
+    });
+    
+    const caption = document.getElementById('carousel-caption');
+    if (caption) {
+        content += '\n📝 SUGGESTED CAPTION:\n';
+        content += caption.innerText + '\n\n';
+    }
+    
+    const hashtags = Array.from(document.querySelectorAll('.hashtag')).map(h => h.innerText).join(' ');
+    if (hashtags) {
+        content += '\n🏷️ HASHTAGS:\n' + hashtags;
+    }
+    
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '{{ result.title if result else "carousel" }}.txt'.replace(/[^a-zA-Z0-9]/g, '_');
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    showNotification('Carousel downloaded! 📥', 'success');
+}
+
 function saveDraft() {
     const slides = document.querySelectorAll('.carousel-slide');
     let content = '{{ result.title if result else "Carousel" }}\n\n';
-    slides.forEach((slide, index) => {
+    
+    slides.forEach((slide) => {
         const headline = slide.querySelector('.slide-headline').innerText;
         const slideContent = slide.querySelector('.slide-content').innerText;
-        content += `Slide ${index + 1}: ${headline}\n${slideContent}\n\n`;
+        const number = slide.querySelector('.slide-number').innerText;
+        content += `${number}: ${headline}\n${slideContent}\n\n`;
     });
     
     const caption = document.getElementById('carousel-caption');
@@ -120,9 +259,7 @@ function saveDraft() {
     
     fetch('/save-draft', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             title: '{{ result.title if result else "Carousel" }}',
             content: content,
@@ -132,7 +269,7 @@ function saveDraft() {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            showNotification('Carousel saved to drafts!', 'success');
+            showNotification('Carousel saved to drafts! 📁', 'success');
         } else {
             showNotification('Error saving draft', 'error');
         }
@@ -146,5 +283,150 @@ function showNotification(message, type) {
     document.body.appendChild(notification);
     setTimeout(() => notification.remove(), 3000);
 }
+
+// Prefill from calendar
+document.addEventListener('DOMContentLoaded', function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const shouldPrefill = urlParams.get('prefill') === 'true';
+    
+    if (shouldPrefill) {
+        const prefillData = sessionStorage.getItem('prefillCarouselData');
+        if (prefillData) {
+            try {
+                const data = JSON.parse(prefillData);
+                
+                if (data.topic) {
+                    const topicField = document.getElementById('topic');
+                    if (topicField) {
+                        let topicValue = data.topic;
+                        if (data.idea) topicValue += ' - ' + data.idea;
+                        topicField.value = topicValue;
+                    }
+                }
+                
+                if (data.niche) {
+                    const nicheField = document.getElementById('niche');
+                    if (nicheField) nicheField.value = data.niche;
+                }
+                
+                showNotification('Calendar post loaded! Customize and generate. 🎨', 'success');
+                sessionStorage.removeItem('prefillCarouselData');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                
+            } catch (e) {
+                console.error('Error parsing prefill data:', e);
+            }
+        }
+    }
+});
 </script>
+
+<style>
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.form-select {
+    width: 100%;
+    padding: 12px 15px;
+    border: 2px solid var(--border-color);
+    border-radius: var(--radius);
+    font-size: 0.95rem;
+    font-family: inherit;
+    background: var(--white);
+    color: var(--text-color);
+    transition: border-color 0.2s;
+    cursor: pointer;
+}
+
+.form-select:focus {
+    outline: none;
+    border-color: var(--primary-color);
+}
+
+.carousel-structure-preview {
+    background: var(--bg-color);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 20px;
+    border: 1px solid var(--border-color);
+}
+
+.carousel-structure-preview h4 {
+    font-size: 0.95rem;
+    margin-bottom: 12px;
+    color: var(--primary-color);
+}
+
+.carousel-structure-preview ol {
+    margin: 0;
+    padding-left: 24px;
+    font-size: 0.88rem;
+    line-height: 1.9;
+}
+
+.carousel-structure-preview li {
+    margin-bottom: 6px;
+}
+
+.carousel-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: var(--bg-color);
+    border-radius: var(--radius);
+}
+
+.carousel-count {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.slide-visual {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: #fff3cd;
+    border-left: 3px solid #ffc107;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    color: #856404;
+}
+
+.hashtags-box {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.hashtag {
+    display: inline-block;
+    padding: 6px 12px;
+    background: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    font-size: 0.875rem;
+    color: var(--primary-color);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.hashtag:hover {
+    background: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+}
+
+@media (max-width: 768px) {
+    .form-row {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+
 {% endblock %}
